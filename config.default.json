@@ -1,0 +1,17 @@
+{
+ "releases": "https://api.github.com/repos/NousResearch/hermes-agent/releases?per_page=50",
+ "repository": "https://github.com/NousResearch/hermes-agent.git",
+ "source_mirror": "",
+ "checkout": "",
+ "deps_checkout": "",
+ "core_update_owner": "auto",
+ "commands": {
+  "dump_english": [],
+  "core_update": [],
+  "desktop_build": []
+ },
+ "protected_terms": ["Hermes", "Nous Portal", "Hermes Cloud", "Telegram", "Discord", "WhatsApp", "Slack", "Signal",
+  "GitHub", "OpenAI", "Anthropic", "OpenRouter", "MCP", "API", "OAuth", "Docker", "SSH", "JSON", "YAML", "1Password", "Kanban"],
+ "keep_backups": 5,
+ "support_url": "https://buymeacoffee.com/firstmoon"
+}

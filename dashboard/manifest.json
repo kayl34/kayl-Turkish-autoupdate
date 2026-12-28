@@ -1,0 +1,7 @@
+{
+  "name": "kayl-turkish-autoupdate",
+  "label": "Türkçeleştir",
+  "description": "Turkish for Hermes Desktop and safe one-click updates",
+  "version": "1.2.1",
+  "api": "plugin_api.py"
+}

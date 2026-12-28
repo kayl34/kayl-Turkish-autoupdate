@@ -1,0 +1,29 @@
+diff --git a/apps/desktop/src/app/chat/composer/composer-utils.ts b/apps/desktop/src/app/chat/composer/composer-utils.ts
+index 4c47caf674960ffc9acca49b34c77ebefc98afa6..c544714c45e72ac9168fb92e9e60a339f64a74a1 100644
+--- a/apps/desktop/src/app/chat/composer/composer-utils.ts
++++ b/apps/desktop/src/app/chat/composer/composer-utils.ts
+@@ -69,7 +69,23 @@ export function shouldDisableComposerInput(disabled: boolean, gatewayState: Conn
+   return disabled && gatewayState === 'open'
+ }
+ 
+-export const pickPlaceholder = (pool: readonly string[]) => pool[Math.floor(Math.random() * pool.length)]
++// A flat language pack cannot carry arrays: it arrives as { '0': text, '1': text }. Read those in order.
++const placeholderList = (pool: unknown): readonly string[] =>
++  Array.isArray(pool)
++    ? pool
++    : pool && typeof pool === 'object'
++      ? Object.keys(pool)
++          .filter(key => /^\d+$/.test(key))
++          .sort((a, b) => Number(a) - Number(b))
++          .map(key => (pool as Record<string, unknown>)[key])
++          .filter((line): line is string => typeof line === 'string')
++      : []
++
++export const pickPlaceholder = (poolLike: readonly string[]) => {
++  const pool = placeholderList(poolLike)
++
++  return pool[Math.floor(Math.random() * pool.length)]
++}
+ 
+ /**
+  * Width classes for the unstacked vs stacked composer editor.

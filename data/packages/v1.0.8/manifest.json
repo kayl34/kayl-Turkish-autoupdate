@@ -1,0 +1,40 @@
+{
+ "name": "kayl-turkish-hermes-desktop",
+ "version": "1.0.8",
+ "hermes": {
+  "tag": "v1.0.8",
+  "commit": "a6a705983d77be85fa50121eb5f7768f4f6c321d"
+ },
+ "language": "tr",
+ "keys": 7813,
+ "price": "free",
+ "license": "MIT",
+ "developer": "İlkay Engin · Firstmoon Projects",
+ "built_at": "2026-12-23T18:40:15Z",
+ "base": "v1.0.7",
+ "counts": {
+  "reused": 7741,
+  "renamed": 0,
+  "translated": 72,
+  "to_translate": 0,
+  "removed": 9,
+  "stay_english": 7,
+  "local_edits_kept": 0
+ },
+ "files": {
+  "HERMES-AGENT-LICENSE.txt": "5788ee045257e998ddee386c4dd383f7610347386fdc7d749b155d864f73952d",
+  "LICENSE": "4d9d8c70957a6e5f5c3958968d488357986e0f7d1e7d1722842fe9201e689b99",
+  "pack/tr.desktop.yaml": "baa94a4187b90579a03dcfe6256891f5a4079741cbc95decf5211ca7c0f0fdf1",
+  "patches/0001-image-filename.patch": "99ca824b15e5c61d622ae51c167b4d68fe7e8a9abb6ac5beef03710f5b8da3d7",
+  "patches/0002-localizable-strings.patch": "71b36e6282663360d2bccf2d1e87294485588d21ccf801019216305276f9e555",
+  "patches/0003-plugin-tr-bundles.patch": "7ba890d7b3b74d495658b3409ab67d96900cf62f47cbe188226f1fbf74869e20",
+  "patches/0004-pack-placeholder-arrays.patch": "b020f6f5a6e2fbbcfe632700b34ac1f788ca804e52b19512ca61bfd12f09507c",
+  "patches/0005-pack-placeholder-lists.patch": "e4a43e4a733e74016eb0b18599c1d4ba71a237bfb96a826e8ac99accbf8007ec",
+  "patches/0006-crash-notice-wait-locale.patch": "50a9111dc1d54325c3c0e2eedff2d250da79a927e5c5f5b225d26ecad29bf0f0",
+  "patches/0007-mcp-health-wait-locale.patch": "9e7ebe07bb3404b53d90ae4536e77c12159de571e4080da66c2cd93f92f8cf45",
+  "source/blocked.json": "f4900ca78c7e38ff766abb919f12a4f425ad2f5c50d05ae402967989bcf7d3ce",
+  "source/en.json": "3b2cf338e632620d6458d1d73e4e0a0bdff3c0454599b452999dcd84c9b608d9",
+  "source/extra.json": "9392ca53891f801ce6f95ab60c6aeaa8123f6e38ea7b11118c5959e9dbf94e18",
+  "source/keys.json": "39e5fd9ccf434f263b867d9567fec680ae3cb4cdb3e68943fabc2aa0bc291fdc"
+ }
+}
