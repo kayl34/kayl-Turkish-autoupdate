@@ -2,11 +2,12 @@
 
 ## Türkçe
 
-**Kurulum (bağlantıyla):** Hermes'te **Hermes Market > Eklentiler** sayfasındaki **+** (Git'ten yükle) düğmesine deponun adresini yapıştırın ve
-yüklemeden sonra etkinleştirme seçeneğini açık bırakın.
+**Kurulum (bağlantıyla):** Hermes'te **Hermes Market > Eklentiler** sayfasındaki **+** (Git'ten yükle) düğmesine deponun adresini yapıştırın:
+`https://github.com/kayl34/kayl-Turkish-autoupdate`
+Yüklemeden sonra etkinleştirme seçeneğini açık bırakın.
 
 **Kurulum (ZIP ile):**
-1. ZIP'i açın. İçindeki `kayl-turkish-autoupdate` klasörünü Hermes'in eklenti klasörüne kopyalayın:
+1. [kayl-Turkish-autoupdate-1.2.1.zip](https://github.com/kayl34/kayl-Turkish-autoupdate/releases/download/v1.2.1/kayl-Turkish-autoupdate-1.2.1.zip) dosyasını indirip açın. İçindeki `kayl-turkish-autoupdate` klasörünü Hermes'in eklenti klasörüne kopyalayın:
    Windows `%LOCALAPPDATA%\hermes\plugins\`, Linux/macOS `~/.hermes/plugins/`.
 2. Hermes'i yeniden açın, **Hermes Market > Eklentiler > Yüklü** içinde **Türkçeleştir** anahtarını açın; anahtar yeniden kapalı görünürse
    bir kez daha açın (Hermes, düğmeyi ve arka plan bölümünü ayrı ayrı onaylatır). Hermes, dışarıdan gelen kodu
@@ -26,11 +27,12 @@ Kurulu Türkçe metinler ve yedekler kalır, Hermes çalışmaya devam eder. Tü
 
 ## English
 
-**Install (link):** in Hermes open **Hermes Market > Plugins**, press **+** (install from Git), paste the repository address and leave
-enabling after installation on.
+**Install (link):** in Hermes open **Hermes Market > Plugins**, press **+** (install from Git), paste the repository address:
+`https://github.com/kayl34/kayl-Turkish-autoupdate`
+Leave enabling after installation on.
 
 **Install (ZIP):**
-1. Unpack the ZIP and copy the folder `kayl-turkish-autoupdate` into Hermes' plugins folder:
+1. Download and unpack [kayl-Turkish-autoupdate-1.2.1.zip](https://github.com/kayl34/kayl-Turkish-autoupdate/releases/download/v1.2.1/kayl-Turkish-autoupdate-1.2.1.zip), then copy the folder `kayl-turkish-autoupdate` into Hermes' plugins folder:
    Windows `%LOCALAPPDATA%\hermes\plugins\`, Linux/macOS `~/.hermes/plugins/`.
 2. Reopen Hermes and switch on **Türkçeleştir** in **Hermes Market > Plugins > Installed**; if the switch shows off again, turn it on once
    more (Hermes asks separately for the button and its background part). Hermes does not run code from outside without
