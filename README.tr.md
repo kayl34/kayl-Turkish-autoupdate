@@ -1,3 +1,7 @@
+![Kayl Turkish AutoUpdate v1.2.1: Türkçe Hermes Desktop, 🇹🇷 Türkçeleştir düğmesi ve güncelleme penceresi](docs/kayl-Turkish-autoupdate-v1.2.1.png)
+
+*Örnek güncelleme ekranı; bir deneme kurulumunda alınmıştır. Görüntüdeki sürüm numaraları örnektir.*
+
 # Kayl Turkish AutoUpdate
 
 **Hermes Desktop için ücretsiz Türkçe dil paketi ve güvenli güncelleme becerisi.**
