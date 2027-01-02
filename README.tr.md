@@ -6,9 +6,9 @@ Düğmeye basın, açılan sayfadaki düğmeyle Hermes'i açın ve **Yükle** de
 bağlı olsa da bu bilgisayara kurulur.
 İlk kez kuruyorsanız da, eski sürümü kullanıyorsanız da aynı düğme. Sonraki güncellemeler Hermes'in içindeki 🇹🇷 penceresinden gelir.
 
-![Kayl Turkish AutoUpdate v1.2.1: Türkçe Hermes Desktop, 🇹🇷 Türkçeleştir düğmesi ve güncelleme penceresi](docs/kayl-Turkish-autoupdate-v1.2.1.png)
+![Kayl Turkish AutoUpdate v1.2.2: Türkçe Hermes Desktop, 🇹🇷 Türkçeleştir düğmesi ve penceresi (temsili çizim)](docs/kayl-Turkish-autoupdate-v1.2.2.png)
 
-*Örnek güncelleme ekranı; bir deneme kurulumunda alınmıştır. Görüntüdeki sürüm numaraları örnektir.*
+*Temsili çizimdir, ekran görüntüsü değildir.*
 
 ## Kayl Turkish AutoUpdate
 

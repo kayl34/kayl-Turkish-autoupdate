@@ -6,9 +6,9 @@ Press the button, open Hermes with the button on that page, and choose **Install
 computer, also while Hermes is connected to a remote machine (VPS).
 It is the same button for a first installation and for an older version. Later updates arrive in the 🇹🇷 window inside Hermes.
 
-![Kayl Turkish AutoUpdate v1.2.1: Hermes Desktop in Turkish with the 🇹🇷 Türkçeleştir button and the update window](docs/kayl-Turkish-autoupdate-v1.2.1.png)
+![Kayl Turkish AutoUpdate v1.2.2: illustration of Hermes Desktop in Turkish with the 🇹🇷 Türkçeleştir button and its window](docs/kayl-Turkish-autoupdate-v1.2.2.png)
 
-*Example update screen, taken on a test installation. The version numbers in it are examples.*
+*Illustration, not a screenshot.*
 
 ## Kayl Turkish AutoUpdate
 
