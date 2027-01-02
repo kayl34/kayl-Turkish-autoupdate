@@ -31,6 +31,12 @@ WHICH_HERMES = re.compile(r"HERMES_(?:HOME|RUNTIME_DIR|DESKTOP_USER_DATA_DIR|DES
 PACK_LINE = re.compile(r'^("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*")$')
 
 
+def own_version():
+    f = SKILL / "plugin.yaml"  # the updater's own copy of the scripts has none
+    m = re.search(r"^version: (\S+)", f.read_text(encoding="utf-8"), re.M) if f.exists() else None
+    return m[1] if m else ""
+
+
 class KtaError(Exception):
     """An expected failure with a message for the user. Nothing has been left half done when it is raised."""
 

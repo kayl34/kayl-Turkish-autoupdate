@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -184,9 +185,67 @@ class Backend(unittest.TestCase):
         self.assertEqual({k: self.api.status(True)[k] for k in ("action", "mode")}, {"action": "approve", "mode": "pack"})
         self.assertEqual(self.api.begin_install(self.api.make_plan()["approval_code"])["status"], "done")
         s = self.api.status(False)
-        self.assertEqual((s["action"], s["pack"]), ("none", "v0.5.0"))
+        self.assertEqual((s["action"], s["pack"], s["mode"], s["optional"]), ("prepare", "v0.5.0", "desktop", True))  # built-in texts
         self.assertEqual(self.api.begin_rollback(self.api.make_rollback_plan()["approval_code"])["status"], "rolled-back")
         self.assertFalse(self.ctx.locale_file.exists())
+
+    def test_built_in_texts_are_offered_only_where_they_can_be_installed(self):
+        self.s.releases("v0.5.0")
+        self.assertEqual(self.api.status(True)["action"], "none")  # patched and Turkish: nothing to do
+        sandbox.g(self.s.co, "checkout", "-q", "--", ".")
+        with mock.patch.object(updater, "core_owner", lambda ctx: "guard"):
+            self.assertEqual(self.api.status(False)["action"], "none")
+        self.s.releases("v0.5.0", "v0.5.2")
+        s = self.api.status(True)
+        self.assertEqual((s["mode"], s.get("optional")), ("update", None))  # a new version brings them anyway
+
+    def test_failed_preparation_is_shown_as_failed(self):
+        """Not "can be installed" above an error (v1.2.1); and the error goes once it no longer applies."""
+        self.s.releases("v0.5.0", "v0.5.2", "v0.5.3")
+        self.assertNotIn("phase", self.api.status(True)["job"])
+        job = auto.Job(self.ctx)
+        auto.prepare(self.ctx, "v0.5.3", "update", model([GOOD]), job)
+        s = self.api.status(False)
+        self.assertEqual((s["action"], s["job"]["status"], s["job"]["phase"]), ("prepare", "failed", "prepare"))
+        self.assertIn("yapay zekâ kotanız kullanılmadı", s["job"]["error"])
+        job.write(made_by="1.2.1")  # left by the plugin version before an update
+        self.assertEqual(self.api.status(False)["job"]["status"], "idle")
+        job.write(made_by=common.own_version())
+        self.ctx.save_state(latest={"tag": "v0.5.2"})  # another release is offered now
+        self.assertEqual(self.api.status(False)["job"]["status"], "idle")
+        self.s.ready()
+        job.write(tag="v0.5.2")
+        s = self.api.status(False)  # its package is ready meanwhile
+        self.assertEqual((s["action"], s["job"]["status"]), ("approve", "idle"))
+        job.start("installing", ["close", "install"], tag="v0.5.2")
+        job.write(status="failed", error="x")  # a failed installation stays visible, whatever is offered
+        self.assertEqual(self.api.status(False)["job"]["status"], "failed")
+
+    def test_newer_plugin_version_is_offered(self):
+        self.s.ready()
+        own = common.own_version()
+        self.assertIsNone(self.api.status(True)["plugin"]["latest"])  # the list is switched off in this test installation
+        listed = self.s.root / "plugin.json"
+        self.ctx.cfg["plugin_releases"] = str(listed)
+        for tags, offered in ((["v" + own, "v1.0.0"], None), (["v" + own, "v99.0.0"], "v99.0.0"), (["v99.0.0-rc.1", "v1.0.0"], None)):
+            common.write_json(listed, [{"tag_name": t, "prerelease": "-" in t, "draft": False} for t in tags])
+            self.assertEqual(self.api.plugin_state(self.ctx, True)["latest"], offered)
+        common.write_json(listed, [{"tag_name": "v99.0.0"}])
+        self.api.plugin_state(self.ctx, True)
+        listed.unlink()  # GitHub not reachable: no error, and what was known stays
+        self.assertEqual(self.api.plugin_state(self.ctx, True)["latest"], "v99.0.0")
+
+    def test_new_backend_does_not_use_old_modules(self):
+        """Hermes loads the new plugin_api.py in the same process after an update."""
+        old, oldlib = types.ModuleType("ktalib.common"), types.ModuleType("ktalib")  # as 1.2.1: no VERSION, no own_version
+        with mock.patch.dict(sys.modules):
+            for m in [m for m in sys.modules if m.startswith("ktalib.")]:
+                del sys.modules[m]
+            sys.modules.update({"ktalib": oldlib, "ktalib.common": old})
+            api = load_api(self.s.home)
+            self.assertEqual(api.own_version(), common.own_version())
+            self.assertIsNot(api.updater, updater)
+        self.assertIs(load_api(self.s.home).updater, updater)  # the same version is not loaded twice
 
     def test_cut_off_installation_offers_its_backup(self):
         self.s.ready()
@@ -266,6 +325,116 @@ class Worker(unittest.TestCase):
 
 
 class DesktopHalf(unittest.TestCase):
+    def test_plugin_update_asks_hermes(self):
+        """Through Hermes' own update, on this computer, and never past its security scan without the user."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("no node")
+        js = (sandbox.ROOT / "desktop/plugin.js").read_text(encoding="utf-8")
+        code = re.search(r"const ID = .*", js)[0] + "\n" + js[js.index("const plugins ="):js.index("function reason(")]
+        script = code + """
+const calls = [], kept = {}, store = { set: (k, v) => { kept[k] = v } }; let verdict
+const scan = () => ({ ok: false, scan_blocked: true, scan_verdict: verdict, scan_findings: [{ severity: 'high', file: 'a', description: 'b' }, { severity: 'low', file: 'c' }] })
+globalThis.window = { hermesDesktop: { api: async r => { calls.push([r.path, r.body, r.connectionId]); if (verdict === 'same') return { ok: true, unchanged: true }; if (verdict === 'refused') return { ok: false, error: 'E' }; return verdict && !r.body.force ? scan() : { ok: true } },
+  reconcileDesktopPlugins: async () => calls.push('page') } }
+const out = []
+const go = async (v, git, force) => { verdict = v; calls.length = 0
+  kept.reopen = 0
+  out.push([await updatePlugin({ git, repo: 'R' }, force).catch(e => e.message), [...calls], kept.reopen > 0]) }
+await go('', true, false); await go('caution', true, false); await go('caution', true, true); await go('dangerous', true, false); await go('', false, false); await go('', false, true); await go('same', true, false); await go('refused', true, false)
+console.log(JSON.stringify(out))"""
+        r = json.loads(subprocess.run([node, "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", check=True).stdout)
+        # the window comes back with the news exactly where something was installed
+        self.assertEqual([x.pop() for x in r], [True, False, True, False, False, True, False, False])
+        update = "/api/dashboard/agent-plugins/kayl-turkish-autoupdate/update"
+        self.assertEqual(r[0], [None, [[update, {"force": False}, "local"], "page"]])
+        self.assertEqual(r[1], [{"count": 2, "files": ["a: b"], "texts": False}, [[update, {"force": False}, "local"]]])
+        self.assertEqual(r[2], [None, [[update, {"force": True}, "local"], "page"]])
+        self.assertIn("engelledi", r[3][0])
+        self.assertEqual(r[4], [{"count": None, "files": []}, []])
+        self.assertEqual(r[6], [{"count": None, "files": []}, [[update, {"force": False}, "local"]]])  # not "done": nothing newer there
+        self.assertEqual(r[7], ["E", [[update, {"force": False}, "local"]]])  # not "done" either, and the page is not reloaded
+        self.assertEqual(r[5][1][0], ["/api/dashboard/agent-plugins/install", {"identifier": "R", "force": True, "enable": True}, "local"])
+
+    def test_installer_works_on_this_computer(self):
+        """The one-click installer: every request names this computer, whatever the window is connected to."""
+        js = (sandbox.ROOT / "kayl-Turkish-kurulum/plugin.js").read_text(encoding="utf-8")
+        version = re.search(r"^version: (\S+)", (sandbox.ROOT / "plugin.yaml").read_text(encoding="utf-8"), re.M)[1]
+        self.assertIn(f"const VERSION = '{version}'", js)
+        self.assertEqual(set(re.findall(r"from '([^']+)'", js)), {"react", "react/jsx-runtime", "@hermes/plugin-sdk"})
+        self.assertEqual(js.count("hermesDesktop.api({"), 1)
+        # Hermes' own window is still open when this one appears: only its own buttons may close and remove it, and not before it has looked.
+        self.assertIn("onInteractOutside: stay, onEscapeKeyDown: stay", js)
+        self.assertIn("if (busy || (!step && !error)) return", js)
+        # Hermes must see a window-only plugin there, or it would send it to the connected machine
+        self.assertEqual([p.name for p in (sandbox.ROOT / "kayl-Turkish-kurulum").iterdir()], ["plugin.js"])
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("no node")
+        script = js[js.index("const ID ="):js.index("const TEXT =")] + """
+const calls = [], saved = { k: '{"other":false}' }; let list = [], answer = { ok: true }, button = null
+globalThis.localStorage = { getItem: () => saved.k, setItem: (_, v) => { saved.k = v } }
+globalThis.document = { querySelector: () => button }
+globalThis.window = { hermesDesktop: { api: async r => { calls.push([r.path, r.body ?? null, r.connectionId, r.profile]); return r.path.endsWith('install') ? answer : list }, reconcileDesktopPlugins: async () => calls.push('page') } }
+const at = async (version, during) => { list = version ? [{ name: PLUGIN, version }] : []; return look(during) }
+const out = [await at('', 0), await at('1.2.1', 0), await at(VERSION, performance.timeOrigin), await at(VERSION, 0), await at('1.10.0', 1)]
+button = {}; out.push(await at(VERSION, 1)); calls.length = 0
+answer = { ok: false, error: 'E' }; const refused = await install().catch(e => e.message); const kept = saved.k
+answer = { ok: true }; await install()
+console.log(JSON.stringify({ out, refused, kept, calls, saved: JSON.parse(saved.k) }))"""
+        self.assertLess(js.index("local('/api/dashboard/plugins/rescan')"), js.index("local('/api/dashboard/plugins')"))  # never Hermes' remembered list
+        r = json.loads(subprocess.run([node, "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", check=True).stdout)
+        self.assertEqual([x["step"] for x in r["out"]], ["install", "install", "restart", "off", "off", "ready"])
+        self.assertEqual(r["out"][1]["from"], "1.2.1")
+        self.assertEqual((r["refused"], r["kept"]), ("E", '{"other":false}'))  # a refusal changes nothing
+        ask = ["/api/dashboard/agent-plugins/install", {"identifier": "https://github.com/kayl34/kayl-Turkish-autoupdate", "force": False, "enable": True}, "local", "default"]
+        self.assertEqual(r["calls"], [ask, ask, "page"])
+        self.assertEqual(r["saved"], {"other": False, "kayl-turkish-autoupdate": True})
+
+    def test_installer_forces_nothing_the_user_has_not_read(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("no node")
+        js = (sandbox.ROOT / "kayl-Turkish-kurulum/plugin.js").read_text(encoding="utf-8")
+        script = js[js.index("const ID ="):js.index("const TEXT =")] + r"""
+let sent, next
+globalThis.localStorage = { getItem: () => '{}', setItem: () => {} }
+globalThis.window = { hermesDesktop: { api: async r => { sent.push([r.path.split('/').pop(), r.body.force]); const a = next.shift(); if (a instanceof Error) throw a; return a } } }
+const go = async (from, asked, ...answers) => { sent = []; next = answers; const result = await install(from, asked).catch(e => 'stopped'); return { result, sent } }
+const notes = [{ severity: 'high', file: 'a.py', description: 'D' }, ...[1, 2, 3].map(n => ({ severity: 'high', file: `data/packages/v1.1.${n}/pack/tr.desktop.yaml`, description: 'D' }))]
+const caution = new Error(`Error: 400: ${JSON.stringify({ detail: 'Blocked: Requires confirmation (community source + caution verdict, 9 findings)\n\n  HIGH  x  a.py:1  "m"\n  LOW  y  b.py:1' })}`)
+console.log(JSON.stringify([
+  await go('', null, caution), await go('', { count: 9 }, { ok: true }), await go('', null, new Error('400: dangerous')),
+  await go('1.2.1', null, { ok: false, scan_blocked: true, scan_verdict: 'caution', scan_findings: notes }),
+  await go('1.2.1', { count: 4 }, { ok: true }),
+  await go('1.2.1', null, { ok: false, scan_blocked: true, scan_verdict: 'dangerous', scan_findings: notes }),
+  await go('1.2.1', null, new Error('400: is not a git checkout; cannot pull')), await go('1.2.1', { replace: true }, { ok: true })
+]))"""
+        fresh, yes, bad, old, old_yes, old_bad, copy, copy_yes = json.loads(subprocess.run(
+            [node, "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", check=True).stdout)
+        self.assertEqual(fresh, {"result": {"count": "9", "notes": ['HIGH x a.py:1 "m"'], "texts": False}, "sent": [["install", False]]})
+        self.assertEqual(yes, {"result": None, "sent": [["install", True]]})
+        self.assertEqual(old, {"result": {"count": 4, "notes": ["a.py: D"], "texts": True}, "sent": [["update", False]]})
+        self.assertEqual(old_yes, {"result": None, "sent": [["update", True]]})
+        self.assertEqual(copy, {"result": {"replace": True}, "sent": [["update", False]]})
+        self.assertEqual(copy_yes, {"result": None, "sent": [["install", True]]})
+        for stopped in (bad, old_bad):  # never offered again with force
+            self.assertEqual((stopped["result"], [f for _, f in stopped["sent"]]), ("stopped", [False]))
+
+    def test_headline_of_a_failed_preparation(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("no node")
+        js = (sandbox.ROOT / "desktop/plugin.js").read_text(encoding="utf-8")
+        code = re.search(r"const ACTIVE = .*", js)[0] + "\n" + js[js.index("const failed ="):js.index("function Progress(")]
+        states = [{"action": "prepare", "mode": "pack", "target": "v1.1.3", "job": j} for j in (
+            {"status": "failed", "phase": "prepare"}, {"status": "cancelled", "phase": "prepare"}, {"status": "interrupted", "phase": "prepare"},
+            {"status": "idle"}, {"status": "preparing"})]
+        out = subprocess.run([node, "-e", code + f";for (const s of {json.dumps(states)}) console.log(headline(s))"], capture_output=True,
+                             encoding="utf-8", check=True).stdout.splitlines()
+        self.assertEqual(out, ["v1.1.3 için Türkçe paket hazırlanamadı", "v1.1.3 için hazırlık durduruldu", "v1.1.3 için hazırlık yarım kaldı",
+                               "Türkçe paket kurulabilir", "İşlem sürüyor"])
+
     def test_imports_and_files(self):
         js = (sandbox.ROOT / "desktop/plugin.js").read_text(encoding="utf-8")
         self.assertEqual(set(re.findall(r"from '([^']+)'", js)), {"react", "react/jsx-runtime", "@hermes/plugin-sdk"})

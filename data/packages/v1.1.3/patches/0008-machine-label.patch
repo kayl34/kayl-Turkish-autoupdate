@@ -1,0 +1,669 @@
+diff --git a/apps/desktop/src/app/agent-settings/agent-in-use.ts b/apps/desktop/src/app/agent-settings/agent-in-use.ts
+index 805ebbdea70f0e5f0ca55b355a1a05baf55805b5..b08bedd4761ab1dab63782a7f06b7f73b808d706 100644
+--- a/apps/desktop/src/app/agent-settings/agent-in-use.ts
++++ b/apps/desktop/src/app/agent-settings/agent-in-use.ts
+@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react'
+ 
+ import type { SessionInfo } from '@/hermes'
+ import { qualifiedAgentLabel } from '@/lib/machine-label'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { $activeConnectionId, $hasMultipleConnections } from '@/store/connections'
+ import { $activeGatewayProfile, defaultAgentDisplayName } from '@/store/profile'
+ 
+@@ -27,7 +28,7 @@ export function useAgentInUse() {
+   return {
+     label: qualifiedAgentLabel(
+       listed?.label ?? defaultAgentDisplayName(profile),
+-      severalMachines ? (listed?.gateway ?? machineLabel(connectionId)) : null
++      severalMachines ? shownMachineLabel(listed?.gateway ?? machineLabel(connectionId)) : null
+     ),
+     owner
+   }
+diff --git a/apps/desktop/src/app/capabilities/scope-selector.tsx b/apps/desktop/src/app/capabilities/scope-selector.tsx
+index 03e054edb234f77b17b23f62747195e2ef3fdc68..e233731f7528cdbabd8c278a2c3115d44d5e3db2 100644
+--- a/apps/desktop/src/app/capabilities/scope-selector.tsx
++++ b/apps/desktop/src/app/capabilities/scope-selector.tsx
+@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
+ import type { DesktopRosterAgent } from '@/global'
+ import { getProfiles, type ProfileScope, profileScopeKey } from '@/hermes'
+ import { useI18n } from '@/i18n'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { cn } from '@/lib/utils'
+ import { activeGatewayConnectionId } from '@/store/gateway'
+ import { $activeGatewayProfile, escapedIdTitle, normalizeProfileKey, profileLabel } from '@/store/profile'
+@@ -187,8 +188,8 @@ export function useCapabilityScope({
+           key: `${agent.connectionId}::${agent.profile}`,
+           label:
+             agent.connectionId === activeId
+-              ? `${name} — ${agent.connectionLabel} (current)`
+-              : `${name} — ${agent.connectionLabel}`,
++              ? `${name} — ${shownMachineLabel(agent.connectionLabel)} (current)`
++              : `${name} — ${shownMachineLabel(agent.connectionLabel)}`,
+           value: `${agent.connectionId}::${agent.profile}`
+         }
+       })
+diff --git a/apps/desktop/src/app/chat/sidebar/connection-switcher.tsx b/apps/desktop/src/app/chat/sidebar/connection-switcher.tsx
+index 114a123990f55a1d6cfbc106cacd88c3513554b8..6baa3a850f921eb21a668fa19ed0ddfd4ba408bb 100644
+--- a/apps/desktop/src/app/chat/sidebar/connection-switcher.tsx
++++ b/apps/desktop/src/app/chat/sidebar/connection-switcher.tsx
+@@ -25,6 +25,7 @@ import {
+ } from '@/lib/connection-display'
+ import { triggerHaptic } from '@/lib/haptics'
+ import { Loader2 } from '@/lib/icons'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { cn } from '@/lib/utils'
+ import { $activeConnectionId, $connectionsRegistry, $pendingConnectionId, selectConnection } from '@/store/connections'
+ import { closeFindBar } from '@/store/find-in-page'
+@@ -245,7 +246,7 @@ function ConnectionSwitcherTrigger({
+   return (
+     <Button
+       {...triggerProps}
+-      aria-label={activeConnection ? `${title}: ${activeConnection.label}` : title}
++      aria-label={activeConnection ? `${title}: ${shownMachineLabel(activeConnection.label)}` : title}
+       className={cn(
+         'w-full min-w-0 justify-between overflow-hidden px-1 text-(--ui-text-secondary) data-[state=open]:bg-(--ui-control-active-background) data-[state=open]:text-foreground',
+         compact && 'h-full min-h-0 rounded-none px-1.5 text-[0.6875rem] font-normal',
+@@ -281,7 +282,7 @@ function ConnectionLabel({ connection }: { connection: DesktopRegistryConnection
+   return (
+     <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden" title={connectionTooltip(connection)}>
+       <ConnectionGlyph connection={connection} />
+-      <span className="truncate">{connection.label}</span>
++      <span className="truncate">{shownMachineLabel(connection.label)}</span>
+     </span>
+   )
+ }
+diff --git a/apps/desktop/src/app/chat/sidebar/fleet-rail.ts b/apps/desktop/src/app/chat/sidebar/fleet-rail.ts
+index eb11b9c1f56e771d50f8080c3ea35b5301134a53..63130a6d2d142ce397552ec88c4f2d09564f5baf 100644
+--- a/apps/desktop/src/app/chat/sidebar/fleet-rail.ts
++++ b/apps/desktop/src/app/chat/sidebar/fleet-rail.ts
+@@ -4,6 +4,7 @@ import type { DesktopAgentRoster, DesktopConnectionKind, DesktopRegistryConnecti
+ import { sortConnectionsForDisplay } from '@/lib/connection-display'
+ import { agentDisplayName, qualifiedAgentLabel } from '@/lib/machine-label'
+ import { sortByProfileOrder } from '@/lib/profile-order'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { machineReachable, type MachineRowFacts } from '@/store/machine-status'
+ 
+ // Pure grouping for the fleet profile rail: which gateways sit "at rest"
+@@ -45,7 +46,7 @@ export function fleetAgentName(agent: FleetAgent): string {
+ 
+ /** The name with its machine, unless the name already IS the machine ("Spark" on Spark). */
+ export function fleetAgentLabel(agent: FleetAgent): string {
+-  return qualifiedAgentLabel(fleetAgentName(agent), agent.connectionLabel)
++  return qualifiedAgentLabel(fleetAgentName(agent), shownMachineLabel(agent.connectionLabel))
+ }
+ 
+ export function fleetRouteKey(connectionId: string, profile: string): string {
+@@ -112,7 +113,7 @@ export function buildRestGroups({
+     groups.push({
+       connectionId: connection.id,
+       kind: connection.kind,
+-      label: connection.label,
++      label: shownMachineLabel(connection.label),
+       reachable: machineReachable(connection.id, roster, rowFacts?.(connection.id)),
+       ...(source?.error && source.error !== 'connect-on-demand' ? { error: source.error } : {}),
+       ...(source?.needsSignIn ? { needsSignIn: true } : {}),
+diff --git a/apps/desktop/src/app/chat/sidebar/gateway-group-model.ts b/apps/desktop/src/app/chat/sidebar/gateway-group-model.ts
+index e56b97198b3817d30f5241b0032ad41c31e04e41..912dc854ab417cf2c70aec600f9503afaac7e4c7 100644
+--- a/apps/desktop/src/app/chat/sidebar/gateway-group-model.ts
++++ b/apps/desktop/src/app/chat/sidebar/gateway-group-model.ts
+@@ -9,6 +9,7 @@ import type { Translations } from '@/i18n'
+ import { connectionMachineName } from '@/lib/machine-label'
+ import { isBrowserHostedDesktop } from '@/lib/platform'
+ import { resolveProfileColor } from '@/lib/profile-color'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { $connectionsRegistry } from '@/store/connection-registry-state'
+ import { $primaryGatewayRoute } from '@/store/gateway-primary-route'
+ import { $sidebarShowArchived } from '@/store/layout'
+@@ -32,7 +33,7 @@ export function gatewayLabel(
+ ): string {
+   const registered = registry?.connections.find(connection => connection.id === connectionId)?.label
+ 
+-  return registered || (connectionId === LOCAL_CONNECTION_ID ? localLabel : connectionId)
++  return (registered && shownMachineLabel(registered)) || (connectionId === LOCAL_CONNECTION_ID ? localLabel : connectionId)
+ }
+ 
+ /** Whether a profile group header shows the profile-keyed usage totals. Those totals are keyed only
+diff --git a/apps/desktop/src/app/chat/sidebar/portal/new-agent-offers.ts b/apps/desktop/src/app/chat/sidebar/portal/new-agent-offers.ts
+index 6f9451304d18dc2cd6a79cb9a65aaeb09a1c1e92..15a1bf8b37560976391411f0d296a9b835780cfa 100644
+--- a/apps/desktop/src/app/chat/sidebar/portal/new-agent-offers.ts
++++ b/apps/desktop/src/app/chat/sidebar/portal/new-agent-offers.ts
+@@ -5,6 +5,7 @@ import type { AgentSettingsOwner } from '@/app/agent-settings/data'
+ import { agentMachine } from '@/app/agent-settings/landing'
+ import type { DesktopAgentRoster, DesktopConnectionsRegistry } from '@/global'
+ import { useI18n } from '@/i18n'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { $cloudDialFailures } from '@/store/cloud-dial-failure'
+ import { $connectionsRegistry } from '@/store/connection-registry-state'
+ import { $connectionSockets } from '@/store/connection-sockets'
+@@ -96,7 +97,7 @@ function addRosterMachines(
+     }
+ 
+     if (!machines.has(key)) {
+-      machines.set(key, { connectionId: source.connectionId, label: source.label })
++      machines.set(key, { connectionId: source.connectionId, label: shownMachineLabel(source.label) })
+     }
+   }
+ }
+@@ -128,7 +129,7 @@ function addRegistryMachines(
+       continue
+     }
+ 
+-    machines.set(key, { connectionId: connection.id, label: connection.label })
++    machines.set(key, { connectionId: connection.id, label: shownMachineLabel(connection.label) })
+   }
+ }
+ 
+@@ -151,10 +152,10 @@ function collectListedMachines(
+     const installId = installIds.get(agent.connectionId ?? key)
+ 
+     if (!existing) {
+-      machines.set(key, { connectionId: agent.connectionId, label: agent.gateway })
++      machines.set(key, { connectionId: agent.connectionId, label: shownMachineLabel(agent.gateway) })
+     } else if (existing.connectionId === null && agent.connectionId !== null) {
+       existing.connectionId = agent.connectionId
+-      existing.label = agent.gateway
++      existing.label = shownMachineLabel(agent.gateway)
+     }
+ 
+     if (installId) {
+diff --git a/apps/desktop/src/app/chat/sidebar/portal/portal-agent-groups.tsx b/apps/desktop/src/app/chat/sidebar/portal/portal-agent-groups.tsx
+index 805bac701c48bb36c16600a46f1338d153bc70bb..8a12bd6bbaa51cc9c453b80c75f07b61eff4be9a 100644
+--- a/apps/desktop/src/app/chat/sidebar/portal/portal-agent-groups.tsx
++++ b/apps/desktop/src/app/chat/sidebar/portal/portal-agent-groups.tsx
+@@ -23,6 +23,7 @@ import { useI18n } from '@/i18n'
+ import { ChevronDown, Loader2, Plus } from '@/lib/icons'
+ import { qualifiedAgentLabel } from '@/lib/machine-label'
+ import { sameList, sameNode, samePropsBy, sameShallow } from '@/lib/same-props'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { useRowHandlers } from '@/lib/use-row-handlers'
+ import { useStoreSelector, useStoresSelector } from '@/lib/use-session-slice'
+ import { cn } from '@/lib/utils'
+@@ -522,7 +523,7 @@ const AgentCard = memo(function AgentCard({
+   return (
+     <div
+       aria-current={selected ? 'true' : undefined}
+-      aria-label={qualifiedAgentLabel(agent.label, agent.gateway)}
++      aria-label={qualifiedAgentLabel(agent.label, shownMachineLabel(agent.gateway))}
+       data-slot="agent-group"
+       role="group"
+     >
+diff --git a/apps/desktop/src/app/chat/sidebar/portal/portal-agent-menu.tsx b/apps/desktop/src/app/chat/sidebar/portal/portal-agent-menu.tsx
+index b4b45ea0b891d9ce220612bb39624495a65b6b3c..d801ef3aebc779f54c7a49908750df496f6d5e4b 100644
+--- a/apps/desktop/src/app/chat/sidebar/portal/portal-agent-menu.tsx
++++ b/apps/desktop/src/app/chat/sidebar/portal/portal-agent-menu.tsx
+@@ -11,6 +11,7 @@ import { useMediaQuery } from '@/hooks/use-media-query'
+ import { useI18n } from '@/i18n'
+ import { Check, Eye, EyeOff, Info, MoreVertical, Plus } from '@/lib/icons'
+ import { qualifiedAgentLabel } from '@/lib/machine-label'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { TOUCH_POINTER_QUERY } from '@/lib/touch-interaction'
+ import { agentSidebarKey, setSidebarAgentHidden } from '@/store/agent-sidebar-preferences'
+ import { recordAction } from '@/store/desktop-metrics'
+@@ -201,7 +202,7 @@ export function PortalAgentMenu(props: PortalAgentMenuProps) {
+     <DropdownMenu>
+       <DropdownMenuTrigger asChild>
+         <Button
+-          aria-label={`${c.actions}: ${qualifiedAgentLabel(props.agent.label, props.agent.gateway)}`}
++          aria-label={`${c.actions}: ${qualifiedAgentLabel(props.agent.label, shownMachineLabel(props.agent.gateway))}`}
+           className="portal-agent-menu-trigger"
+           size="icon-xs"
+           variant="ghost"
+diff --git a/apps/desktop/src/app/chat/sidebar/portal/portal-hidden-agents.tsx b/apps/desktop/src/app/chat/sidebar/portal/portal-hidden-agents.tsx
+index 99219b9df20e391a4176a4ee1edbd3c672b6210f..61d0abc3e1cab166d1cea453c1934c6c27dc9968 100644
+--- a/apps/desktop/src/app/chat/sidebar/portal/portal-hidden-agents.tsx
++++ b/apps/desktop/src/app/chat/sidebar/portal/portal-hidden-agents.tsx
+@@ -7,6 +7,7 @@ import type { SessionInfo } from '@/hermes'
+ import { useI18n } from '@/i18n'
+ import { ChevronDown, ChevronRight, EyeOff } from '@/lib/icons'
+ import { qualifiedAgentLabel } from '@/lib/machine-label'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { coarseElapsed } from '@/lib/time'
+ import { $hiddenSidebarAgentsExpanded, setSidebarAgentHidden } from '@/store/agent-sidebar-preferences'
+ 
+@@ -108,7 +109,7 @@ export function PortalHiddenAgents({ agents, allAgents, allSessions, onResumeSes
+                 />
+                 {status && <AttentionDot attention={status} />}
+                 <Button
+-                  aria-label={`${c.show}: ${qualifiedAgentLabel(agent.label, agent.gateway)}`}
++                  aria-label={`${c.show}: ${qualifiedAgentLabel(agent.label, shownMachineLabel(agent.gateway))}`}
+                   className="portal-hidden-show"
+                   onClick={() => setSidebarAgentHidden(agentOwner(agent), false)}
+                   size="sm"
+diff --git a/apps/desktop/src/app/chat/sidebar/profile-switcher.tsx b/apps/desktop/src/app/chat/sidebar/profile-switcher.tsx
+index e81d615de1a59352872a6c38de7964db6cc54f0f..c40030859ae9239b3dc356a57a5bcd508435b8dc 100644
+--- a/apps/desktop/src/app/chat/sidebar/profile-switcher.tsx
++++ b/apps/desktop/src/app/chat/sidebar/profile-switcher.tsx
+@@ -65,6 +65,7 @@ import {
+   reorderStepHaptic
+ } from '@/lib/reorder'
+ import { saveProfileSoul } from '@/lib/save-profile-soul'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { useStoreSelector } from '@/lib/use-session-slice'
+ import { cn } from '@/lib/utils'
+ import { clearProfileBackend } from '@/sdk/profile-backend'
+@@ -662,11 +663,11 @@ export function ProfileRail() {
+                         <FleetDivider
+                           connection={activeConnection}
+                           first={index === 0}
+-                          label={activeConnection ? p.fleet.gateway(activeConnection.label) : null}
++                          label={activeConnection ? p.fleet.gateway(shownMachineLabel(activeConnection.label)) : null}
+                           reachable
+                         />
+                         <span
+-                          aria-label={activeConnection ? p.fleet.gateway(activeConnection.label) : undefined}
++                          aria-label={activeConnection ? p.fleet.gateway(shownMachineLabel(activeConnection.label)) : undefined}
+                           className="flex shrink-0 items-center gap-1"
+                           data-active="true"
+                           data-connection-id={activeConnection?.id}
+@@ -1410,7 +1411,7 @@ function RestSquare({
+           <ProfileLaunchMenuSection connectionId={agent.connectionId} label={label} profile={agent.profile} />
+           <ContextMenuItem onSelect={onSelect}>
+             <Codicon name="arrow-right" size="0.875rem" />
+-            <span className="truncate">{p.fleet.switchTo(agent.profile, agent.connectionLabel)}</span>
++            <span className="truncate">{p.fleet.switchTo(agent.profile, shownMachineLabel(agent.connectionLabel))}</span>
+           </ContextMenuItem>
+           <ContextMenuItem onSelect={() => setPickerOpen(true)}>
+             <Codicon name="symbol-color" size="0.875rem" />
+diff --git a/apps/desktop/src/app/chat/sidebar/simplified-agent-list.tsx b/apps/desktop/src/app/chat/sidebar/simplified-agent-list.tsx
+index 9c0a86e15d29d0e96d627373bf75262e878cfdf7..634da2b4d61d7d73e9ab707ac34f5124eb0573a3 100644
+--- a/apps/desktop/src/app/chat/sidebar/simplified-agent-list.tsx
++++ b/apps/desktop/src/app/chat/sidebar/simplified-agent-list.tsx
+@@ -10,6 +10,7 @@ import { Tip } from '@/components/ui/tooltip'
+ import type { SessionInfo } from '@/hermes'
+ import { useI18n } from '@/i18n'
+ import { Plus } from '@/lib/icons'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { $hiddenSidebarAgents, $sidebarAgentScroll } from '@/store/agent-sidebar-preferences'
+ import { $connectionsRegistry } from '@/store/connection-registry-state'
+ import { $activeConnectionId, selectConnection } from '@/store/connections'
+@@ -84,7 +85,7 @@ function useOpenAgent(owner: string | null) {
+         }
+       } else {
+         if (agent.connectionId !== owner) {
+-          throw new Error(t.profiles.fleet.gatewayUnreachable(agent.gateway))
++          throw new Error(t.profiles.fleet.gatewayUnreachable(shownMachineLabel(agent.gateway)))
+         }
+ 
+         await ensureGatewayProfile(profile)
+diff --git a/apps/desktop/src/app/chat/sidebar/simplified-bot-chat-row.tsx b/apps/desktop/src/app/chat/sidebar/simplified-bot-chat-row.tsx
+index 70d07e66a2f9a978427899cbbc9993783cc831e1..d30414c6d133d6ce151a9055797dfcd4b4e0c4e2 100644
+--- a/apps/desktop/src/app/chat/sidebar/simplified-bot-chat-row.tsx
++++ b/apps/desktop/src/app/chat/sidebar/simplified-bot-chat-row.tsx
+@@ -7,6 +7,7 @@ import { RowButton } from '@/components/ui/row-button'
+ import { OverflowTip, Tip } from '@/components/ui/tooltip'
+ import { $pluginRecords } from '@/contrib/plugins-store'
+ import { qualifiedAgentLabel } from '@/lib/machine-label'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { useStoreSelector, useStoresSelector } from '@/lib/use-session-slice'
+ import { $openBotChat, $pendingBotOpen } from '@/plugins/hermes-bots/bot-state'
+ import { CANONICAL_CHAT_TITLE } from '@/plugins/hermes-bots/canonical-chat'
+@@ -177,7 +178,7 @@ export function SimplifiedBotChatRow({
+   })
+ 
+   return (
+-    <Tip label={appearance === 'hidden' ? qualifiedAgentLabel(agent.label, agent.gateway) : undefined}>
++    <Tip label={appearance === 'hidden' ? qualifiedAgentLabel(agent.label, shownMachineLabel(agent.gateway)) : undefined}>
+       <RowButton
+         {...botChatAriaProps(ariaLabel, nameId, subtitleId, Boolean(subtitle))}
+         aria-busy={loading || undefined}
+diff --git a/apps/desktop/src/app/chat/sidebar/simplified-new-session.tsx b/apps/desktop/src/app/chat/sidebar/simplified-new-session.tsx
+index fc290bf1aacf8c3f547d505ae969e25907133266..b0607e25921720172e383615111875589e7b71a8 100644
+--- a/apps/desktop/src/app/chat/sidebar/simplified-new-session.tsx
++++ b/apps/desktop/src/app/chat/sidebar/simplified-new-session.tsx
+@@ -14,6 +14,7 @@ import { useResizeObserver } from '@/hooks/use-resize-observer'
+ import { useI18n } from '@/i18n'
+ import { ChevronDown, Message as IconMessage } from '@/lib/icons'
+ import { qualifiedAgentLabel } from '@/lib/machine-label'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { useStoresSelector } from '@/lib/use-session-slice'
+ import { agentSidebarKey } from '@/store/agent-sidebar-preferences'
+ import { $hermesStarting } from '@/store/boot'
+@@ -192,7 +193,7 @@ export function SimplifiedNewSession({
+     return () => $newSessionAgent.set(null)
+   }, [followed])
+ 
+-  const targetLabel = selected ? qualifiedAgentLabel(selected.label, selected.gateway) : c.newSessionIn
++  const targetLabel = selected ? qualifiedAgentLabel(selected.label, shownMachineLabel(selected.gateway)) : c.newSessionIn
+ 
+   function changeOpen(next: boolean) {
+     if (next && !open) {
+@@ -342,7 +343,7 @@ export function SimplifiedNewSession({
+               <SelectLabel className="new-session-picker-label">{c.newSessionIn}</SelectLabel>
+               {ranked.map(agent => (
+                 <SelectItem
+-                  aria-label={qualifiedAgentLabel(agent.label, agent.gateway)}
++                  aria-label={qualifiedAgentLabel(agent.label, shownMachineLabel(agent.gateway))}
+                   aria-labelledby={undefined}
+                   className="new-session-option"
+                   key={agent.id}
+@@ -351,7 +352,9 @@ export function SimplifiedNewSession({
+                 >
+                   <AgentOrb connectionId={agent.connectionId} profile={agent.profile} size={22} />
+                   <span className="new-session-option-name">{agent.label}</span>
+-                  {agent.label === agent.gateway ? null : <span className="new-session-option-meta">{agent.gateway}</span>}
++                  {agent.label === agent.gateway ? null : (
++                    <span className="new-session-option-meta">{shownMachineLabel(agent.gateway)}</span>
++                  )}
+                 </SelectItem>
+               ))}
+               <SelectSeparator />
+diff --git a/apps/desktop/src/app/chat/sidebar/use-simplified-agents.ts b/apps/desktop/src/app/chat/sidebar/use-simplified-agents.ts
+index 87bd2d6d88a854020cb0cddde8163f90271dae03..50dbdbd342c94d0847191dc708314a154d2c547d 100644
+--- a/apps/desktop/src/app/chat/sidebar/use-simplified-agents.ts
++++ b/apps/desktop/src/app/chat/sidebar/use-simplified-agents.ts
+@@ -8,6 +8,7 @@ import { useI18n } from '@/i18n'
+ import { useListKeeper, useObjectKeeper } from '@/lib/keep-identical'
+ import { connectionMachineName, qualifiedAgentLabel } from '@/lib/machine-label'
+ import { isBrowserHostedDesktop } from '@/lib/platform'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { $botMeta, type BotMetaSnapshot } from '@/plugins/hermes-bots/data'
+ import { agentSidebarKey, type AgentSidebarOwner } from '@/store/agent-sidebar-preferences'
+ import { $connectionsRegistry } from '@/store/connection-registry-state'
+@@ -114,7 +115,7 @@ export function sessionAgentLabeler(agents: readonly SimplifiedAgent[], owner: s
+       return null
+     }
+ 
+-    return machines > 1 ? qualifiedAgentLabel(agent.label, agent.gateway) : agent.label
++    return machines > 1 ? qualifiedAgentLabel(agent.label, shownMachineLabel(agent.gateway)) : agent.label
+   }
+ }
+ 
+diff --git a/apps/desktop/src/app/library/library-browse.tsx b/apps/desktop/src/app/library/library-browse.tsx
+index 2d9cd899ab8c7a5fb723ffb7576053f49aadcce1..ace03081884f0379231f3ce43c8eca72755d1aec 100644
+--- a/apps/desktop/src/app/library/library-browse.tsx
++++ b/apps/desktop/src/app/library/library-browse.tsx
+@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
+ import { SegmentedControl } from '@/components/ui/segmented-control'
+ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+ import { useI18n } from '@/i18n'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { $connectionsRegistry } from '@/store/connection-registry-state'
+ import { ownerItems } from '@/store/item-index'
+ import { keepKey, type KeepList } from '@/store/library-keep'
+@@ -192,7 +193,7 @@ export function LibraryBrowse({
+     const machines = new Map([['', b.machines]])
+     const sources = new Map([['', b.chats]])
+     for (const chat of Object.values(chats)) {
+-      const machine = registry?.connections.find(c => c.id === chat.connectionId)?.label ?? chat.connectionId
++      const machine = shownMachineLabel(registry?.connections.find(c => c.id === chat.connectionId)?.label ?? chat.connectionId)
+       profiles.set(chat.profile, chat.profile)
+       machines.set(chat.connectionId, machine)
+       if (chat.items.length) {
+diff --git a/apps/desktop/src/app/right-sidebar/terminal/rail.tsx b/apps/desktop/src/app/right-sidebar/terminal/rail.tsx
+index 2f65e8ece77b72bd6aa48c477e4d7adf4ec57003..f98ef9f7b0e414d17ee62914d21d0914c6412030 100644
+--- a/apps/desktop/src/app/right-sidebar/terminal/rail.tsx
++++ b/apps/desktop/src/app/right-sidebar/terminal/rail.tsx
+@@ -13,6 +13,7 @@ import { Tip, TipHintLabel } from '@/components/ui/tooltip'
+ import { useI18n } from '@/i18n'
+ import { formatCombo } from '@/lib/keybinds/combo'
+ import { isMetaClose, middleClickHandlers } from '@/lib/middle-click'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { cn } from '@/lib/utils'
+ import { $connectionsRegistry } from '@/store/connections'
+ import { $bindings } from '@/store/keybinds'
+@@ -132,7 +133,7 @@ function TerminalRailItem({ active, canCloseOthers, horizontal, index, term, tog
+   const host = terminalHost(term, registry)
+   // Where the shell runs. This device stays unlabeled until a tab runs elsewhere.
+   const shown = host === 'removed' || (host && (mixed || host.connection.kind !== 'local')) ? host : null
+-  const hostLabel = shown === 'removed' ? t.rightSidebar.terminalGatewayRemoved : shown?.connection.label
++  const hostLabel = shown === 'removed' ? t.rightSidebar.terminalGatewayRemoved : shown && shownMachineLabel(shown.connection.label)
+   const label = `${index + 1}. ${term.title}${shown ? ` · ${hostLabel}` : ''}`
+ 
+   return (
+diff --git a/apps/desktop/src/app/routines/routine-parts.tsx b/apps/desktop/src/app/routines/routine-parts.tsx
+index 5a5c865dd845cfd8e697108928ba78f340f5edd9..9a7d7d8a5ffaaac4080efa04d666eb38a20c5463 100644
+--- a/apps/desktop/src/app/routines/routine-parts.tsx
++++ b/apps/desktop/src/app/routines/routine-parts.tsx
+@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
+ import { Tip } from '@/components/ui/tooltip'
+ import type { CronJob } from '@/hermes'
+ import { useI18n } from '@/i18n'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { $connectionsRegistry } from '@/store/connection-registry-state'
+ import { $fleetRoster } from '@/store/fleet-roster'
+ import { machineOrderKey } from '@/store/portal-agent-order'
+@@ -55,8 +56,9 @@ export function useMachineLabel(): (connectionId: null | string | undefined) =>
+   const own = useStore($windowMachine)
+ 
+   return connectionId =>
+-    registry?.connections.find(row => machineOrderKey(row.id) === machineOrderKey(connectionId || own))?.label.trim() ??
+-    ''
++    shownMachineLabel(
++      registry?.connections.find(row => machineOrderKey(row.id) === machineOrderKey(connectionId || own))?.label.trim() ?? ''
++    )
+ }
+ 
+ /** Whose a routine is, in words: its agent, and the machine too once there is more than one, since two
+diff --git a/apps/desktop/src/app/settings/connection-row.tsx b/apps/desktop/src/app/settings/connection-row.tsx
+index 19cba611a96b46d486bccc3a94fc70f033b092d5..bb5b8f41bb6dbccbff5d263c4838dc3282f466d9 100644
+--- a/apps/desktop/src/app/settings/connection-row.tsx
++++ b/apps/desktop/src/app/settings/connection-row.tsx
+@@ -17,6 +17,7 @@ import { useI18n } from '@/i18n'
+ import { sameBackendPeerLabel } from '@/lib/connection-display'
+ import { triggerHaptic } from '@/lib/haptics'
+ import { Check, Cloud, Globe, Loader2, Monitor, MoreHorizontal, Pencil, RefreshCw, Terminal, Trash2 } from '@/lib/icons'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { $cloudDialFailures } from '@/store/cloud-dial-failure'
+ import { $connectionSockets } from '@/store/connection-sockets'
+ import { $activeConnectionId } from '@/store/connections'
+@@ -123,7 +124,7 @@ export function ConnectionRow({ cloudOrigin, isCurrent, kindMeta, peers, ...acti
+       title={
+         <span className="flex items-center gap-2">
+           <Icon className="size-4 shrink-0 text-muted-foreground" />
+-          <span className="truncate">{conn.label}</span>
++          <span className="truncate">{shownMachineLabel(conn.label)}</span>
+           {cloudOrigin && <CloudMachinePill origin={cloudOrigin} />}
+           {isCurrent && <Pill tone="primary">{s.currentPill}</Pill>}
+           {isPrimary && <Pill>{s.primaryPill}</Pill>}
+@@ -212,7 +213,7 @@ function PortalConnectionRow({ cloudOrigin, isCurrent, kindMeta, peerHint, ...ac
+         // metadata line, so a name never wears a row of pills.
+         <span className="flex min-w-0 items-center gap-2" data-slot="connection-title">
+           <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+-          <span className="truncate">{conn.label}</span>
++          <span className="truncate">{shownMachineLabel(conn.label)}</span>
+           {isCurrent && <Pill tone="primary">{versionCopy.thisWindow}</Pill>}
+         </span>
+       }
+@@ -353,7 +354,7 @@ function ConnectionManageMenu({
+       <Tip label={pages.gateway.manage}>
+         <DropdownMenuTrigger asChild>
+           <Button
+-            aria-label={`${pages.gateway.manage}: ${conn.label}`}
++            aria-label={`${pages.gateway.manage}: ${shownMachineLabel(conn.label)}`}
+             className="gateway-connection-menu"
+             disabled={busy}
+             size="icon-sm"
+diff --git a/apps/desktop/src/app/settings/machine-version-rows.tsx b/apps/desktop/src/app/settings/machine-version-rows.tsx
+index cb8857927b8b24b122846fb23b5572aa2694efc7..4df54285935b8515775532052ab21745a93bc6fd 100644
+--- a/apps/desktop/src/app/settings/machine-version-rows.tsx
++++ b/apps/desktop/src/app/settings/machine-version-rows.tsx
+@@ -8,6 +8,7 @@ import type { DesktopRegistryConnection } from '@/global'
+ import { useI18n } from '@/i18n'
+ import { sortConnectionsForDisplay } from '@/lib/connection-display'
+ import { Loader2, RefreshCw } from '@/lib/icons'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { $backendUpdateWait } from '@/store/backend-update-wait'
+ import { $connectionsRegistry } from '@/store/connection-registry-state'
+ import { type MachineState, useMachineState } from '@/store/machine-status'
+@@ -132,7 +133,7 @@ function MachineVersionRow({ connection, liveBackend, thisWindow }: MachineVersi
+         .join(' · ')}
+       title={
+         <span className="flex min-w-0 items-center gap-2" data-machine-id={connection.id} data-slot="machine-title">
+-          <span className="truncate">{connection.label}</span>
++          <span className="truncate">{shownMachineLabel(connection.label)}</span>
+           {thisWindow && <Pill tone="primary">{copy.thisWindow}</Pill>}
+         </span>
+       }
+diff --git a/apps/desktop/src/app/settings/machine-version.tsx b/apps/desktop/src/app/settings/machine-version.tsx
+index 6da2d7fd621e5a5d98971e3fdc0fe961f3c50f35..7e5af795460d7471afc6026b9bc0291c04d1b2e2 100644
+--- a/apps/desktop/src/app/settings/machine-version.tsx
++++ b/apps/desktop/src/app/settings/machine-version.tsx
+@@ -7,6 +7,7 @@ import type { DesktopConnectionUpdateResult, DesktopRegistryConnection } from '@
+ import { type Translations, useI18n } from '@/i18n'
+ import { sortConnectionsForDisplay } from '@/lib/connection-display'
+ import { Loader2 } from '@/lib/icons'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ import { confirm } from '@/store/confirm'
+ import { $connectionsRegistry } from '@/store/connection-registry-state'
+ import { $activeConnectionId } from '@/store/connections'
+@@ -162,7 +163,9 @@ export function useWindowMachineLabel(): null | string {
+   const registry = useStore($connectionsRegistry)
+   const id = useWindowMachineId()
+ 
+-  return registry?.connections.find(row => row.id === id)?.label ?? null
++  const label = registry?.connections.find(row => row.id === id)?.label
++
++  return label === undefined ? null : shownMachineLabel(label)
+ }
+ 
+ /**
+diff --git a/apps/desktop/src/lib/connection-display.ts b/apps/desktop/src/lib/connection-display.ts
+index 95dc8d8e21912fb98313ab231c603efcd2cb048a..b361117377df6e2a4e766ff2f5f6a4905282c01c 100644
+--- a/apps/desktop/src/lib/connection-display.ts
++++ b/apps/desktop/src/lib/connection-display.ts
+@@ -1,4 +1,5 @@
+ import type { DesktopRegistryConnection } from '@/global'
++import { shownMachineLabel } from '@/lib/shown-machine-label'
+ 
+ export const CONNECTION_SEARCH_THRESHOLD = 8
+ 
+@@ -78,7 +79,9 @@ export function connectionEndpoint(connection: DesktopRegistryConnection): null
+ export function connectionTooltip(connection: DesktopRegistryConnection): string {
+   const endpoint = connectionEndpoint(connection)
+ 
+-  return endpoint ? `${connection.label}\n${endpoint}` : connection.label
++  const label = shownMachineLabel(connection.label)
++
++  return endpoint ? `${label}\n${endpoint}` : label
+ }
+ 
+ /**
+diff --git a/apps/desktop/src/lib/shown-machine-label.ts b/apps/desktop/src/lib/shown-machine-label.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..e0ea17477b925518a4a3760cd0ff60df1ad27580
+--- /dev/null
++++ b/apps/desktop/src/lib/shown-machine-label.ts
+@@ -0,0 +1,8 @@
++import { translateNow } from '@/i18n/runtime'
++
++import { LOCAL_MACHINE_LABEL } from './machine-label'
++
++/** A machine's saved label as the screen shows it: the generic local title in the app's language. The saved label itself
++ *  stays as it is, because other code recognizes this computer's untitled row by it. */
++export const shownMachineLabel = (label: string): string =>
++  label.trim() === LOCAL_MACHINE_LABEL ? translateNow('commandCenter.thisDevice') : label
+diff --git a/apps/desktop/src/plugins/hermes-bots/bot-row.tsx b/apps/desktop/src/plugins/hermes-bots/bot-row.tsx
+index a8d0d23dfdc54b055ec1065d546bec45f9449806..e002790736594bf0a407518c42a74ebac150b4b2 100644
+--- a/apps/desktop/src/plugins/hermes-bots/bot-row.tsx
++++ b/apps/desktop/src/plugins/hermes-bots/bot-row.tsx
+@@ -62,7 +62,7 @@ import { toggleGroupChatPinned } from './group-pin'
+ import { $activeGroupMemberKeys } from './group-presence'
+ import { fallbackSelectionAfterHide, isBotHidden, isBotPinned } from './hidden-bots'
+ import { useBots } from './i18n'
+-import { displayName, stripPreviewMarkdown } from './labels'
++import { displayName, shownMachineLabel, stripPreviewMarkdown } from './labels'
+ import { duplicateBot } from './profile-ops'
+ import { botRecentSession, openBotRecentSession } from './recent-session'
+ import { $confirmedBotTurns, $lostBotFeeds, botUnreadKey } from './remote-roster'
+@@ -187,7 +187,7 @@ export function BotRow({ bot, onDelete, onEdit, onGroup, onNewSection, showHandl
+   )
+ 
+   const handle = botHandle(bot.name, bot)
+-  const gatewayLabel = bot.connectionLabel || (bot.connectionId === 'local' ? b.bot.thisDevice : '')
++  const gatewayLabel = shownMachineLabel(bot.connectionLabel, b.bot.thisDevice) || (bot.connectionId === 'local' ? b.bot.thisDevice : '')
+   const showDetailsRow = Boolean(showHandle || displayPreview || fromBot)
+ 
+   const rowTooltip = formatBotRowTooltip(displayName(bot, meta), handle, gatewayLabel, sourceStatus.label)
+diff --git a/apps/desktop/src/plugins/hermes-bots/create-dialog.tsx b/apps/desktop/src/plugins/hermes-bots/create-dialog.tsx
+index 85961e840a3210147966912e4c33a85274473f0a..2b85d22c8b54ad58bcfd1addc7a3f5e8848a9967 100644
+--- a/apps/desktop/src/plugins/hermes-bots/create-dialog.tsx
++++ b/apps/desktop/src/plugins/hermes-bots/create-dialog.tsx
+@@ -84,7 +84,7 @@ import {
+   liveGroupChatNames
+ } from './group-membership'
+ import { useBots } from './i18n'
+-import { botProfileIdentity, displayName } from './labels'
++import { botProfileIdentity, displayName, shownMachineLabel } from './labels'
+ import { ModelPicker } from './model-picker'
+ import type { CapabilityEntry, ProfileConfigurePayload, ProfileDescribeResponse } from './profile-config'
+ import { CapabilitiesView, CheckList } from './profile-config'
+@@ -1164,8 +1164,8 @@ export function CreateAgentDialog({ open, onClose, onConfigureModel, roster }: C
+                     {connections.map(connection => (
+                       <SelectItem key={connection.id} value={connection.id}>
+                         {connection.id === (activeConnectionId || 'local')
+-                          ? b.editor.currentConnection(connection.label || connection.id)
+-                          : connection.label || connection.id}
++                          ? b.editor.currentConnection(shownMachineLabel(connection.label, b.bot.thisDevice) || connection.id)
++                          : shownMachineLabel(connection.label, b.bot.thisDevice) || connection.id}
+                       </SelectItem>
+                     ))}
+                   </SelectContent>
+@@ -1658,7 +1658,7 @@ function groupMachineFilter(selectableRoster: readonly RosterRow[], connectionId
+   for (const bot of selectableRoster) {
+     const id = machineId(bot)
+     const existing = machines.get(id)
+-    machines.set(id, { label: bot.connectionLabel || existing?.label || fallback(bot), count: (existing?.count ?? 0) + 1 })
++    machines.set(id, { label: shownMachineLabel(bot.connectionLabel, thisDevice) || existing?.label || fallback(bot), count: (existing?.count ?? 0) + 1 })
+   }
+   const machineName = (bot: RosterRow) => machines.get(machineId(bot))?.label ?? fallback(bot)
+   const scope = machines.size > 1 && machines.has(machine) ? machine : 'all'
+diff --git a/apps/desktop/src/plugins/hermes-bots/labels.ts b/apps/desktop/src/plugins/hermes-bots/labels.ts
+index 4edd6560b049994f6f5d2ca247f72d44bb5cd239..5ba2480d49c9fab4d7a57b5001f91e4113433364 100644
+--- a/apps/desktop/src/plugins/hermes-bots/labels.ts
++++ b/apps/desktop/src/plugins/hermes-bots/labels.ts
+@@ -51,6 +51,10 @@ export function isMachineDisplayName(label: null | string | undefined): boolean
+   return !(IPV6.test(name) && name.includes(':'))
+ }
+ 
++/** A machine's saved label as the screen shows it: the generic local title in the app's language. */
++export const shownMachineLabel = (label: string | undefined, thisDevice: string): string =>
++  label?.trim() === 'This device' ? thisDevice : label || ''
++
+ /** The machine a default row lives on, offered as a friendly @-name after every explicit name:
+  *  an untitled `default` on the machine "Spark" answers to `@spark` too. Never "This device" or a
+  *  raw address. */
+diff --git a/apps/desktop/src/plugins/hermes-bots/roster-sections.tsx b/apps/desktop/src/plugins/hermes-bots/roster-sections.tsx
+index 41856de78719814a652c1b08bfbef9508d25a38e..417e8d13724503da82a4c55f61a6bde2d74cc72b 100644
+--- a/apps/desktop/src/plugins/hermes-bots/roster-sections.tsx
++++ b/apps/desktop/src/plugins/hermes-bots/roster-sections.tsx
+@@ -12,7 +12,7 @@ import type { ReactNode } from 'react'
+ 
+ import { botHandle, botRosterKey, botSourceStatus, filterBots } from './data'
+ import { botsText, useBots } from './i18n'
+-import { displayName } from './labels'
++import { displayName, shownMachineLabel } from './labels'
+ import { botRosterMeta } from './routing'
+ import type { BotMeta, GatewaySource, RosterRow } from './types'
+ 
+@@ -112,7 +112,7 @@ export function rosterGatewayOptions(sources: GatewaySource[], roster: RosterRow
+     const source = byId.get(id) || {
+       connectionId: id,
+       kind: bot.connectionKind,
+-      label: bot.connectionLabel || id,
++      label: shownMachineLabel(bot.connectionLabel, botsText().bot.thisDevice) || id,
+       reachable: bot.sourceReachable,
+       error: bot.sourceError,
+       count: 0
+@@ -190,7 +190,7 @@ export function rosterGatewaySections<TRow extends RosterGatewayRow>(
+       option: {
+         connectionId: id,
+         kind: bot?.connectionKind || 'remote',
+-        label: bot?.connectionLabel || (id === 'legacy' ? botsText().roster.currentGateway : id),
++        label: shownMachineLabel(bot?.connectionLabel, botsText().bot.thisDevice) || (id === 'legacy' ? botsText().roster.currentGateway : id),
+         reachable: bot?.sourceReachable,
+         error: bot?.sourceError
+       },
+diff --git a/apps/desktop/src/plugins/hermes-bots/screen-portal.tsx b/apps/desktop/src/plugins/hermes-bots/screen-portal.tsx
+index 58ca62d1acc156167aabb445e05f781ed25f57ec..fda4c2f096edc56e55bb0bc5ea9385f1a8e2d13d 100644
+--- a/apps/desktop/src/plugins/hermes-bots/screen-portal.tsx
++++ b/apps/desktop/src/plugins/hermes-bots/screen-portal.tsx
+@@ -663,7 +663,8 @@ export function profileScreenCommand(route: ProfileGroupRoute): Omit<PaletteCont
+       const bot = screenBotOwnFirst(route, $lastRoster.get())
+       const connectionId = route.connectionId ?? 'local'
+       // A cold roster has no label for another machine; its id is then the only name there is.
+-      const machine = bot.connectionLabel || (connectionId === 'local' ? botsText().bot.thisDevice : connectionId)
++      const saved = bot.connectionLabel === 'This device' ? '' : bot.connectionLabel // the generic title is shown translated
++      const machine = saved || (connectionId === 'local' ? botsText().bot.thisDevice : connectionId)
+ 
+       return `${route.profile} · ${machine}`
+     },

@@ -8,6 +8,7 @@ Modes
 If another guard owns Hermes core updates (for example Kayl UpdateGuard), mode `update` is refused and only the
 package is handed over (`export`): there is never a second update mechanism.
 """
+import hashlib
 import os
 import re
 import shutil
@@ -223,7 +224,7 @@ def examine(ctx, tag, mode, will_close=False):
             stop.append(f"Kaynak kurulum bulunamadı: {ctx.checkout}. 'pack' türünü kullanın.")
         else:
             applied = known_patches(ctx, tag)
-            foreign = foreign_changes(ctx, applied)
+            foreign = sorted(set(foreign_changes(ctx, applied)) - set(leftovers(ctx)))
             if foreign:
                 notes.append("Türkçe yamalara ait olmayan yerel kaynak değişiklikleri (yedeklenir; 'update' bunları git "
                              "stash'e kaldırır, geri uygulamaz): " + ", ".join(foreign[:12]))
@@ -236,6 +237,10 @@ def examine(ctx, tag, mode, will_close=False):
             notes.append(some(t["flaky"], "sınama ilk koşuda başarısız oldu, tek başına art arda üç kez geçti"))
         if t.get("upstream_failures"):
             notes.append(some(t["upstream_failures"], "sınama Hermes'in değiştirilmemiş sürümünde de başarısız"))
+        left_out = load_json(pkg / "manifest.json").get("left_out")
+        if left_out:
+            notes.append(f"Hermes {len(left_out)} dosyasını çok değiştirdiği için bu dosyalardaki bazı sabit metinler İngilizce kalır: "
+                         + ", ".join(f.rsplit("/", 1)[-1] for f in left_out))
         if not will_close and desktop_running(ctx):
             stop.append("Hermes Desktop açık; kurulumdan önce kapatın.")
     own = pack_changes(ctx, pkg)
@@ -266,10 +271,47 @@ def still_approved(ctx, consent, tag, mode):
     check_room(ctx, mode)
 
 
+def patch_sets(ctx):
+    """Every package, and the patches installed earlier: a later plugin version may bring a corrected package for the same Hermes."""
+    return [p for _, p in sorted(packages(ctx).items(), key=lambda x: version_key(x[0]))] + sorted((ctx.state_dir / "applied").glob("*/"))
+
+
+def remember_patches(ctx, pkg):
+    dest = private_dir(ctx.state_dir / "applied") / sha256(pkg / "manifest.json")[:16]
+    if not dest.exists():
+        tmp = dest.with_suffix(".tmp")
+        remove_tree(tmp)
+        shutil.copytree(pkg / "patches", tmp / "patches")
+        tmp.rename(dest)
+
+
 def known_patches(ctx, tag):
     """The patch set (of any package) that is applied in the checkout now: the best match wins."""
-    sets = [package_applied(ctx, p) for t, p in sorted(packages(ctx).items(), key=lambda x: version_key(x[0]))]
+    sets = [package_applied(ctx, p) for p in patch_sets(ctx)]
     return max(sets, key=len, default=[])
+
+
+def sources_english(ctx, tag):
+    """There is a package for this Hermes whose source patches are not (all) in the checkout."""
+    pkg = packages(ctx).get(tag)
+    return bool(pkg) and len(package_applied(ctx, pkg)) < len(list((pkg / "patches").glob("*.patch")))
+
+
+def leftovers(ctx):
+    """Files only our patches create that Hermes' own updater left behind: exactly such a file, or it is the user's."""
+    ours = {}
+    for pkg in patch_sets(ctx):
+        for p in (pkg / "patches").glob("*.patch"):
+            for f, blob in re.findall(r"^diff --git a/(\S+) b/\S+\nnew file mode \d+\nindex 0+\.\.([0-9a-f]{40})", p.read_text(encoding="utf-8"), re.M):
+                ours.setdefault(f, set()).add(blob)
+    found = []
+    for f in names(ctx.checkout, "ls-files", "--others", "--exclude-standard"):
+        path = ctx.checkout / f
+        if f in ours and path.is_file() and not is_link(path):
+            data = path.read_bytes().replace(b"\r\n", b"\n")
+            if hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() in ours[f]:
+                found.append(f)
+    return found
 
 
 # ── backup and rollback ───────────────────────────────────────────────────────
@@ -811,8 +853,11 @@ def source_steps(ctx, pkg, tag, old_patches, log):
     if pending:
         for p in reversed(old_patches):
             git(ctx.checkout, "apply", "--reverse", "--whitespace=nowarn", p)
+        for f in leftovers(ctx):  # in the backup too
+            (ctx.checkout / f).unlink()
         for p in new:
             git(ctx.checkout, "apply", "--whitespace=nowarn", p)
+    remember_patches(ctx, pkg)
     log("Hermes Desktop derleniyor...")
     prepare_electron(ctx, ctx.checkout)
     cmd = ctx.cfg["commands"]["desktop_build"] or [ctx.tool("pnpm"), "run", "pack"]

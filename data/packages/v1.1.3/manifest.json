@@ -1,0 +1,42 @@
+{
+ "name": "kayl-turkish-hermes-desktop",
+ "version": "1.1.3",
+ "hermes": {
+  "tag": "v1.1.3",
+  "commit": "2973acab88a1580343b65a9811748f0c3e14840f"
+ },
+ "language": "tr",
+ "keys": 8821,
+ "price": "free",
+ "license": "MIT",
+ "developer": "İlkay Engin · Firstmoon Projects",
+ "built_at": "2027-01-02T15:54:46Z",
+ "base": "v1.1.1",
+ "counts": {
+  "reused": 8028,
+  "renamed": 0,
+  "translated": 793,
+  "to_translate": 0,
+  "removed": 5,
+  "stay_english": 7,
+  "local_edits_kept": 0
+ },
+ "own": [],
+ "files": {
+  "HERMES-AGENT-LICENSE.txt": "5788ee045257e998ddee386c4dd383f7610347386fdc7d749b155d864f73952d",
+  "LICENSE": "4d9d8c70957a6e5f5c3958968d488357986e0f7d1e7d1722842fe9201e689b99",
+  "pack/tr.desktop.yaml": "86a307d4f6bfbd2edb4e2b759fcf05fc9144326aad14f18fc8cf55c3a8be243a",
+  "patches/0001-image-filename.patch": "d1573146801a6fce6a1a5bd14dd04cc5d07b91e4988c60cd5224c759d2e68a4b",
+  "patches/0002-localizable-strings.patch": "d1da1444cb258d31449d4aa3dfcfde8f5c68474fe8e2b61a204ef5e03a0a90d6",
+  "patches/0003-plugin-tr-bundles.patch": "11f6ac233ab008337d54e9aaa29c8df4064cc9c87ec980aab5730cd07ad70747",
+  "patches/0004-pack-placeholder-arrays.patch": "972d9d4bf7caef3762c63bee4701e8f9b762331e4bd0178622ec7e37f30fa92f",
+  "patches/0005-pack-placeholder-lists.patch": "ddb44b77f24f1219a89073605b367a09ffe7fbc10fd6d9a0c54ad14ec0d1a8bc",
+  "patches/0006-crash-notice-wait-locale.patch": "50a9111dc1d54325c3c0e2eedff2d250da79a927e5c5f5b225d26ecad29bf0f0",
+  "patches/0007-mcp-health-wait-locale.patch": "082559b5f434a4d40d211ea72e1a675643ca43137011c47d9ebd1d0fa829220f",
+  "patches/0008-machine-label.patch": "19ef11c1f03fb1d1d4c26abef37e054c56db8b370a6deeb88e5dc8a59dad50d3",
+  "source/blocked.json": "f4900ca78c7e38ff766abb919f12a4f425ad2f5c50d05ae402967989bcf7d3ce",
+  "source/en.json": "33af765aa2caa46250d3739f47ffa6edd211fd97eb2d58d47dd87273a34fe214",
+  "source/extra.json": "60ceb6f2844475b6f8fc65735bfca28e65b69021fe51fc5997e1a70cb3bf57d7",
+  "source/keys.json": "4e10708c1404abbc394d2ad984b3bfa405d18bed1128672bb79888e43704b282"
+ }
+}

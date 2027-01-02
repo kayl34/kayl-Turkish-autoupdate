@@ -7,6 +7,7 @@
 | v1.0.8 | bundled | 7.813 | 7/7 (0002 uyarlandı / merged) | derleme ve tip denetimi başarılı; paketten kaynaklanan test hatası yok (6 test yamasız Hermes v1.0.8 üzerinde de başarısız) / build and type check pass; no test failure caused by the package (6 tests also fail on untouched Hermes v1.0.8) |
 | v1.1.0 | bundled | 8.003 | 7/7 (0001 ve 0002 uyarlandı / merged) | derleme ve tip denetimi başarılı; paketten kaynaklanan test hatası yok (1 test yamasız Hermes v1.1.0 üzerinde de başarısız) / build and type check pass; no test failure caused by the package (1 test also fails on untouched Hermes v1.1.0) |
 | v1.1.1 | bundled | 8.053 | 7/7 | derleme ve tip denetimi başarılı; paketten kaynaklanan test hatası yok (1 test yamasız Hermes v1.1.1 üzerinde de başarısız) / build and type check pass; no test failure caused by the package (1 test also fails on untouched Hermes v1.1.1) |
+| v1.1.3 | bundled | 8.821 | 8/8 (0001 ve 0002 uyarlandı, 0008 yeni / 0001 and 0002 adapted, 0008 new) | derleme ve tip denetimi başarılı; paketten kaynaklanan test hatası yok (1 test yamasız Hermes v1.1.3 üzerinde de başarısız) / build and type check pass; no test failure caused by the package (1 test also fails on untouched Hermes v1.1.3) |
 
 - Diğer kararlı sürümler `prepare` ile hazırlanır. / Other stable versions are prepared with `prepare`.
 - Canary, beta, rc: desteklenmez. / Not supported.
@@ -69,6 +70,23 @@ real copy of Hermes, through the button:
 Aynı kopyada, güncelleyici doğrudan başlatılarak (pencere açılmadan) / same copy, updater started directly (window not opened): eski yedeğin reddi, soru açıkken
 değişen planda Hermes'in açık kalması, v1.1.0 → v1.1.1 kurulumu ve geri dönüş geçti / refusal of an old backup, a plan changed during the question leaves
 Hermes open, installation and rollback: pass.
+
+### 1.2.2 (02.01.2027)
+
+Yamaların gerçek Hermes kaynak kodunda uyarlanması, Hermes'in kendi TypeScript'iyle denetlenerek / adapting the patches to real Hermes source, checked with
+Hermes' own TypeScript:
+
+| Paket → Hermes / package → Hermes | Sonuç / result |
+|---|---|
+| v1.0.6, v1.0.7, v1.0.8, v1.1.0, v1.1.1 → v1.1.3 | 7/7 yama, İngilizce bırakılan dosya yok / 7/7 patches, no file left in English |
+| v1.0.8 → v1.1.2 | 7/7 |
+| v1.1.1 → 02.01.2027 tarihli canary (gelecek sürüm provası) / canary of that day (a future release) | 7/7 |
+
+Eklentinin 1.2.1'den 1.2.2'ye geçişi, yalıtılmış bir klasörde Hermes v1.1.3'ün kendi sunucu koduyla iki yoldan denendi: bağlantıyla kurulmuş 1.2.1 (Market'in
+kullandığı güncelleme) ve ZIP'ten kurulmuş 1.2.1 (kurulum penceresinin kullandığı yeniden kurma). İkisinde de yeni arka plan, Hermes kapanmadan açıldı; 1.2.1'in
+bıraktığı başarısız hazırlık kaydı sorun çıkarmadı. / Updating the plugin from 1.2.1 was tried in a separate folder with the server code of Hermes v1.1.3 itself: 1.2.1
+installed by link (the update the Market uses) and from the ZIP (the reinstallation the installation window uses). Both times the new background part
+started without closing Hermes; the failed preparation left by 1.2.1 caused no problem.
 
 **Denenmedi / not tested:** Linux ve macOS (betikler ve düğme) / Linux and macOS (scripts and button); Hermes'in hazır paket (MSIX, kurulum dosyası) sürümleri / packaged Hermes builds; Hermes v1.0.7 derlemesi / build.
 

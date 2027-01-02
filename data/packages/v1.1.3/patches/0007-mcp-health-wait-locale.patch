@@ -1,0 +1,21 @@
+diff --git a/apps/desktop/src/store/mcp-health.ts b/apps/desktop/src/store/mcp-health.ts
+index eeca9117857e03243a3baaeee3e5ee02fa6bac6d..1f3eb2ed2c92bf64b27ebdcafdfa0a3a9b52f848 100644
+--- a/apps/desktop/src/store/mcp-health.ts
++++ b/apps/desktop/src/store/mcp-health.ts
+@@ -24,6 +24,7 @@ import type { McpServersStatusResult } from '@hermes/shared'
+ import { $apiRequestScope } from '@/api/client'
+ import { getHermesConfigRecord, setMcpServerEnabled } from '@/hermes'
+ import { translateNow } from '@/i18n'
++import { localeReady } from '@/store/crash-recovery-notice'
+ import { isLoopbackPreviewUrl } from '@/lib/local-preview'
+ import { getServers, type McpServerEntry, serverEnabled } from '@/lib/mcp-servers'
+ import { persistString, storedString } from '@/lib/storage'
+@@ -428,6 +429,8 @@ function scheduleSettleRetry(epoch: number, pending: PendingSettle): void {
+ }
+ 
+ async function sweep(): Promise<void> {
++  await localeReady()
++
+   const epoch = sweepEpoch
+   // Both reads go to ONE source: the config and the runtime status must come
+   // from the same (connection, profile), or a same-named profile on another

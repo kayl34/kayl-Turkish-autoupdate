@@ -1,13 +1,30 @@
+# 🇹🇷 Hermes'i Türkçe yap
+
+[![KUR VEYA GÜNCELLE](docs/kur-guncelle.svg)](https://kayl34.github.io/kayl-Turkish-autoupdate/guncelle.html)
+
+Düğmeye basın, açılan sayfadaki düğmeyle Hermes'i açın ve **Yükle** deyin; gerisini açılan kurulum penceresi yapar. Hermes uzak bir makineye (VPS)
+bağlı olsa da bu bilgisayara kurulur.
+İlk kez kuruyorsanız da, eski sürümü kullanıyorsanız da aynı düğme. Sonraki güncellemeler Hermes'in içindeki 🇹🇷 penceresinden gelir.
+
 ![Kayl Turkish AutoUpdate v1.2.1: Türkçe Hermes Desktop, 🇹🇷 Türkçeleştir düğmesi ve güncelleme penceresi](docs/kayl-Turkish-autoupdate-v1.2.1.png)
 
 *Örnek güncelleme ekranı; bir deneme kurulumunda alınmıştır. Görüntüdeki sürüm numaraları örnektir.*
 
-# Kayl Turkish AutoUpdate
+## Kayl Turkish AutoUpdate
 
 **Hermes Desktop için ücretsiz Türkçe dil paketi ve güvenli güncelleme becerisi.**
 Geliştiren: **İlkay Engin · Firstmoon Projects** · Lisans: MIT · English: [README.md](README.md)
 
 Bağımsız bir topluluk çalışmasıdır; Nous Research ile bağlantılı değildir.
+
+## 1.2.2 sürümünde yeni
+
+- Hermes v1.1.3 ile çalışır; yamalar hiçbir şeyi zorlamadan Hermes'in değişen koduna uyar.
+- 793 yeni veya değişen metin, ayrıca ajan sohbetleri, grup sohbetleri ve Kanban için 350 metin (gömülü metinler için 🇹🇷 penceresindeki isteğe bağlı adım gerekir).
+- Eklenti güncellemesi 🇹🇷 penceresinden; düzeltilmiş dil paketi yeniden kurulabilir.
+- Kurulum yardımcısı güvenlik taraması uyarılarını gösterip yeniden onay ister. Windows'ta 161 test başarılı.
+
+[Sürüm notları ve bilinen eksiklikler](https://github.com/kayl34/kayl-Turkish-autoupdate/releases/tag/v1.2.2)
 
 ## Ne yapar?
 
@@ -140,7 +157,10 @@ Hermes'inizi UpdateGuard gibi bir araç güncelliyorsa beceri bunu tanır ve `up
 
 ## Bilinen sınırlar
 
+- Yalnızca dil paketi kuruluysa programa gömülü bazı metinler ("Ask Hermes anything" gibi) İngilizce kalır. Hermes'in Windows kaynak kurulumunda
+  pencere bunları da Türkçe yapmayı isteğe bağlı olarak önerir; Hermes Desktop bunun için yeniden derlenir.
 - Koşula göre değişen birkaç metin ve bazı listeler dil paketiyle ifade edilemez, İngilizce kalır.
-- Yalnızca test dosyalarındaki uyuşmazlıklar kendiliğinden atlanır. Uygulama kodundaki yama çakışması otomatik çözülmez; beceri durur ve hangi dosyada olduğunu söyler.
+- Yamalar değişen Hermes koduna parça parça uyarlanır; yeri kesin olmayan hiçbir değişiklik zorla uygulanmaz. Hermes'in baştan yazdığı bir ekran
+  o noktada İngilizce kalır ve onaydan önce adıyla bildirilir. Temel bir dosya uymuyorsa hazırlık, çeviri başlamadan ve kota harcamadan durur.
 - Paketler sha256 ile bozulmaya karşı denetlenir, ancak dijital olarak imzalı değildir. Güvendiğiniz yerden indirin.
 - Hangi ortamların denendiği: [COMPATIBILITY.md](COMPATIBILITY.md)

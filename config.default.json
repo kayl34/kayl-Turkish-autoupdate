@@ -1,5 +1,6 @@
 {
  "releases": "https://api.github.com/repos/NousResearch/hermes-agent/releases?per_page=50",
+ "plugin_releases": "https://api.github.com/repos/kayl34/kayl-Turkish-autoupdate/releases?per_page=20",
  "repository": "https://github.com/NousResearch/hermes-agent.git",
  "source_mirror": "",
  "checkout": "",

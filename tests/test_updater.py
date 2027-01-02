@@ -6,7 +6,7 @@ from unittest import mock
 
 import sandbox
 from ktalib import builder, updater
-from ktalib.common import KtaError, read_pack, write_text
+from ktalib.common import KtaError, load_json, read_pack, write_json, write_text
 
 
 def quiet(*_):
@@ -33,6 +33,65 @@ class Updater(unittest.TestCase):
                 updater.install(self.ctx, "v0.5.2", "update", code, quiet)
         self.assertEqual(sandbox.snapshot(self.s.home), before)
         self.assertFalse((self.s.state / "backups").exists())
+
+    def test_built_in_texts_after_hermes_own_update(self):
+        """Hermes' updater puts its source back but leaves the file our patch had added; the same patch must go in again."""
+        co = self.s.co
+        sandbox.g(co, "checkout", "-q", "--", ".")
+        mine = co / "apps/desktop/mine.txt"
+        mine.write_text("my own", encoding="utf-8")
+        self.assertEqual(updater.leftovers(self.ctx), ["apps/desktop/tr.txt"])
+        self.assertTrue(updater.sources_english(self.ctx, "v0.5.0"))
+        self.s.ready()
+        write_json(self.ctx.work("v0.5.0") / "full-test.json", {"package": builder.sha256(builder.packages(self.ctx)["v0.5.0"] / "manifest.json"),
+                                                                 "typecheck": "ok", "tests": "ok", "build": "ok"})
+        p = updater.plan(self.ctx, "v0.5.0", "desktop")
+        self.assertEqual(p["blocked"], [])
+        self.assertNotIn("tr.txt", " ".join(p["notes"]))
+        self.assertIn("mine.txt", " ".join(p["notes"]))
+
+        def sources():
+            return {f.relative_to(co).as_posix(): f.read_bytes() for f in (co / "apps").rglob("*") if f.is_file()}
+        before = sources()
+        r = updater.install(self.ctx, "v0.5.0", "desktop", p["approval_code"], quiet)
+        self.assertEqual(r["checks"]["desktop"], "ok")
+        self.assertIn("translated line 13", (co / "apps/desktop/view.txt").read_text(encoding="utf-8"))
+        self.assertEqual(mine.read_text(encoding="utf-8"), "my own")
+        self.assertFalse(updater.sources_english(self.ctx, "v0.5.0"))
+        updater.rollback(self.ctx, r["backup"])
+        self.assertEqual(sources(), before)
+
+    def test_a_corrected_package_for_the_same_hermes(self):
+        """A newer plugin brings other patches for the installed version: the ones in the source are still known as ours."""
+        view = self.s.co / "apps/desktop/view.txt"
+
+        def install():
+            pkg = builder.packages(self.ctx)["v0.5.0"]
+            write_json(self.ctx.work("v0.5.0") / "full-test.json", {"package": builder.sha256(pkg / "manifest.json"), "typecheck": "ok", "tests": "ok", "build": "ok"})
+            p = updater.plan(self.ctx, "v0.5.0", "desktop")
+            self.assertEqual(p["blocked"], [])
+            self.assertNotIn("view.txt", " ".join(p["notes"]))
+            return updater.install(self.ctx, "v0.5.0", "desktop", p["approval_code"], quiet)
+        install()
+        new = builder.packages(self.ctx)["v0.5.0"]  # replaced in place: the old package is gone with the old plugin
+        m = load_json(new / "manifest.json")
+        (new / "manifest.json").unlink()
+        for f in (new / "patches").glob("*.patch"):
+            write_text(f, f.read_text(encoding="utf-8").replace("translated line 13", "corrected line 13"))
+        builder.write_manifest(new, "v0.5.0", m["hermes"]["commit"], m["keys"])
+        self.assertTrue(updater.sources_english(self.ctx, "v0.5.0"))
+        r = install()
+        self.assertIn("corrected line 13", view.read_text(encoding="utf-8"))
+        updater.rollback(self.ctx, r["backup"])
+        self.assertIn("translated line 13", view.read_text(encoding="utf-8"))
+        install()
+        self.assertIn("corrected line 13", view.read_text(encoding="utf-8"))
+
+    def test_a_changed_leftover_is_the_users_file(self):
+        co = self.s.co
+        sandbox.g(co, "checkout", "-q", "--", ".")
+        (co / "apps/desktop/tr.txt").write_text("Türkçe, elle düzeltilmiş", encoding="utf-8")
+        self.assertEqual(updater.leftovers(self.ctx), [])
 
     def test_first_installation_pack_only(self):
         self.ctx.locale_file.unlink()

@@ -1,13 +1,30 @@
+# 🇹🇷 Hermes in Turkish
+
+[![INSTALL OR UPDATE](docs/install-update.svg)](https://kayl34.github.io/kayl-Turkish-autoupdate/guncelle.html#en)
+
+Press the button, open Hermes with the button on that page, and choose **Install**; the installer that opens does the rest. It always installs on this
+computer, also while Hermes is connected to a remote machine (VPS).
+It is the same button for a first installation and for an older version. Later updates arrive in the 🇹🇷 window inside Hermes.
+
 ![Kayl Turkish AutoUpdate v1.2.1: Hermes Desktop in Turkish with the 🇹🇷 Türkçeleştir button and the update window](docs/kayl-Turkish-autoupdate-v1.2.1.png)
 
 *Example update screen, taken on a test installation. The version numbers in it are examples.*
 
-# Kayl Turkish AutoUpdate
+## Kayl Turkish AutoUpdate
 
 **Free Turkish language pack and safe update skill for Hermes Desktop.**
 Developed by **İlkay Engin · Firstmoon Projects** · License: MIT · Türkçe: [README.tr.md](README.tr.md)
 
 Independent community work, not affiliated with or endorsed by Nous Research.
+
+## New in 1.2.2
+
+- Works with Hermes v1.1.3; patches adapt to changed Hermes code without forcing anything.
+- 793 new or changed texts, plus 350 for agent chats, group chats and Kanban (built-in texts need the optional step in the 🇹🇷 window).
+- Plugin updates from the 🇹🇷 window; a corrected language pack can be reinstalled.
+- The installer shows security scan warnings and asks again. 161 tests pass on Windows.
+
+[Release notes and known limits](https://github.com/kayl34/kayl-Turkish-autoupdate/releases/tag/v1.2.2)
 
 ## What it does
 
@@ -136,7 +153,10 @@ Leave `config.default.json` alone; put your own values in `<Hermes>/kayl-turkish
 
 ## Known limits
 
+- With only the language file installed, some texts built into the program ("Ask Hermes anything") stay English. On a Windows source installation the
+  window offers to make them Turkish too; Hermes Desktop is rebuilt for that.
 - A few conditional texts and some lists cannot be expressed in a language pack and stay English.
-- Conflicts in test files only are left out by themselves. Conflicts in application code are not solved automatically; the skill stops and names the file.
+- Patches adapt piece by piece to changed Hermes code; a change whose place is not certain is never forced. A view that Hermes rewrote stays English
+  there and is named before the approval. If an essential file does not fit, the preparation stops before any translation, without using quota.
 - Packages are protected against corruption by sha256 but are not digitally signed. Download them from a source you trust.
 - Tested environments: [COMPATIBILITY.md](COMPATIBILITY.md)

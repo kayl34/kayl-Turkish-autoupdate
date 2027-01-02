@@ -791,7 +791,7 @@ class Texts(unittest.TestCase):
         self.good("A\u200bB", "A\u200bC")
 
     def test_added_commands(self):
-        for x in ("`rm -rf /`", "--force", "$HOME_DIR", "~/.ssh/id"):
+        for x in ("`del *`", "--force", "$HOME_DIR", "~/.ssh/id"):
             self.bad("Open file", f"Dosyayı aç {x}")
 
     def test_ordinary_turkish_and_formatting(self):

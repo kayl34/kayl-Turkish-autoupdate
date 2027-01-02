@@ -67,6 +67,12 @@ def latest_stable(releases):
     return max(good, key=lambda r: version_key(r["tag_name"]))
 
 
+def newest_plugin(ctx):
+    """The newest published version of this plugin ("" when its list is switched off in the settings)."""
+    source = ctx.cfg["plugin_releases"]
+    return latest_stable(fetch_releases(source))["tag_name"] if source else ""
+
+
 def ensure_repo(ctx, tags):
     """A private, blob-less cache clone with the requested tags ({tag: commit in its package, or None}); the user's checkout
     is never touched. Returns only if every tag is the official release's commit."""

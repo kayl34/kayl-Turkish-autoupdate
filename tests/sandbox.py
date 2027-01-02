@@ -150,7 +150,7 @@ class Sandbox:
 
     def configure(self, target="v0.5.2", **more):
         write_json(self.state / "config.json", {
-            "releases": str(self.root / "releases.json"), "repository": self.up.as_uri(),
+            "releases": str(self.root / "releases.json"), "repository": self.up.as_uri(), "plugin_releases": "",
             "commands": {"dump_english": [sys.executable, str(self.root / "dump.py")],
                          "desktop_build": [sys.executable, str(self.root / "build.py")],
                          "core_update": [sys.executable, str(self.root / "update.py"), str(self.home), target]}, **more})

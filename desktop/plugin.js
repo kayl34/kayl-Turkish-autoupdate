@@ -25,6 +25,49 @@ let setDot = () => {}
 const api = (path, method = 'GET', body) =>
   window.hermesDesktop.api({ path: `/api/plugins/${ID}${path}`, method, body, connectionId: 'local', profile: 'default', timeoutMs: 180000 })
 
+/** Hermes' own plugin manager, always that of this computer, also while the window shows a remote Hermes. */
+const plugins = (path, body) =>
+  window.hermesDesktop.api({ path: `/api/dashboard/agent-plugins/${path}`, method: 'POST', body, connectionId: 'local', profile: 'default', timeoutMs: 300000 })
+
+/** Update this plugin the way the Market does. Returns null when it is done, or what Hermes' security scan wants the user to
+ *  decide. `git`: installed by link, so Hermes pulls; a copy from the ZIP is installed again from the project's address, and
+ *  is a linked one from then on. */
+async function tryUpdate({ git, repo }, force) {
+  if (git) {
+    const r = await plugins(`${ID}/update`, { force })
+    if (r.unchanged) return { count: null, files: [] } // installed from another address, which has nothing newer: offer the official one
+    if (r.scan_blocked) {
+      if (r.scan_verdict !== 'caution') throw new Error("Hermes'in güvenlik taraması bu güncellemeyi engelledi. Eklenti değiştirilmedi.")
+      const serious = r.scan_findings.filter(f => ['critical', 'high'].includes(f.severity))
+      // Most are in translation files (texts about passwords and remote connections), which are data: explained, not listed.
+      const all = [...new Set(serious.map(f => `${f.file}: ${f.description}`))]
+      const files = all.filter(n => !/^data\/packages\/v[\d.]+\/(pack|source)\/[\w.]+\.(yaml|json):/.test(n))
+      return { count: r.scan_findings.length, files, texts: all.length > 2 * files.length }
+    }
+    if (!r.ok) throw new Error(r.error || 'Hermes eklentiyi güncellemedi. Eklenti değiştirilmedi.') // never shown as done
+  } else if (!force) {
+    return { count: null, files: [] } // replacing the folder is the question itself
+  } else {
+    await plugins('install', { identifier: repo, force: true, enable: true })
+  }
+  await window.hermesDesktop.reconcileDesktopPlugins?.()
+  return null
+}
+
+/** Hermes loads the new plugin.js as soon as it is there, which closes this window: the new one opens it again and says what to do
+ *  next. So that is noted before, and taken back if nothing was installed. */
+async function updatePlugin(plugin, force) {
+  const note = start => { store.set('updated', start); store.set('reopen', start) }
+  let question = true // also after an error
+  note(performance.timeOrigin)
+  try {
+    question = await tryUpdate(plugin, force)
+    return question
+  } finally {
+    if (question) note(0)
+  }
+}
+
 function reason(error) {
   const text = String(error?.message ?? error).replace(/^Error invoking remote method '[^']*':\s*/, '').replace(/^Error:\s*/, '')
   if (/plugin not found|\b404\b|"detail":\s*"not found"/i.test(text)) {
@@ -65,9 +108,16 @@ const Row = ({ label, children }) =>
 
 const when = iso => (iso ? new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
 
+const failed = s => s.job.phase === 'prepare' && s.job.status === 'failed'
+
 function headline(s) {
   const j = s.job.status
   if (ACTIVE.includes(j)) return 'İşlem sürüyor'
+  if (s.job.phase === 'prepare') {
+    if (j === 'failed') return `${s.target} için Türkçe paket hazırlanamadı`
+    return `${s.target} için hazırlık ${j === 'cancelled' ? 'durduruldu' : 'yarım kaldı'}`
+  }
+  if (s.optional && s.action === 'prepare') return 'Hermes Türkçe; programa gömülü bazı metinler hâlâ İngilizce'
   if (s.action === 'approve') return `${s.target} hazır, onayınızı bekliyor`
   if (s.action === 'prepare') return s.mode === 'update' ? `Yeni kararlı sürüm var: ${s.target}` : 'Türkçe paket kurulabilir'
   if (s.action === 'external') return `Yeni sürüm var: ${s.latest}. Hermes'i kendi güncelleyicisiyle güncelleyin, sonra Türkçe paketi buradan yenileyin.`
@@ -89,7 +139,7 @@ function Plan({ plan, s, busy, approve }) {
   const c = plan.counts
   const whole = plan.mode !== 'pack'
   return jsxs('div', { style: box, children: [
-    jsx('strong', { children: whole && plan.mode === 'update' ? `${plan.installed} → ${plan.tag}` : `${plan.tag} için Türkçe paket` }),
+    jsx('strong', { children: whole && plan.mode === 'update' ? `${plan.installed} → ${plan.tag}` : whole ? `${plan.tag} için Türkçe paket ve programa gömülü metinler` : `${plan.tag} için Türkçe paket` }),
     c ? jsxs('div', { children: [
       `Aynen korunan çeviri: ${c.reused.toLocaleString('tr-TR')} · Yeni çevrilen: ${c.translated}`,
       c.local_edits_kept ? ` · Korunan elle düzeltmeniz: ${c.local_edits_kept}` : '',
@@ -104,6 +154,37 @@ function Plan({ plan, s, busy, approve }) {
     plan.approval_code
       ? jsx('div', { children: jsx(Button, { disabled: busy, onClick: () => approve(plan), children: whole ? `Onayla ve ${plan.tag} sürümünü kur` : 'Onayla ve kur' }) })
       : null
+  ] })
+}
+
+/** A newer version of this plugin itself. */
+function PluginUpdate({ plugin, busy, run }) {
+  const [ask, setAsk] = useState(null)
+  const [done, setDone] = useState(() => store.get('updated', 0) === performance.timeOrigin) // since this start of Hermes
+  const go = force => run(async () => {
+    const question = await updatePlugin({ ...plugin, git: plugin.git && ask?.count !== null }, force)
+    setAsk(question)
+    setDone(!question)
+  })
+  if (done) {
+    return jsxs('div', { style: box, role: 'status', children: [
+      jsx('strong', { children: 'Eklenti güncellendi.' }),
+      jsx('div', { children: "Yeni sürüm, Hermes yeniden açılınca tümüyle kullanılır. Türkçe metinleriniz ve yedekleriniz yerinde duruyor." }),
+      window.hermesDesktop.relaunchApp
+        ? jsx('div', { children: jsx(Button, { onClick: () => window.hermesDesktop.relaunchApp(), children: "Hermes'i yeniden aç" }) }) : null
+    ] })
+  }
+  if (!plugin?.latest) return null
+  return jsxs('div', { style: box, children: [
+    jsx('strong', { children: `Eklentinin yeni sürümü var: ${plugin.version} → ${plugin.latest.replace(/^v/, '')}` }),
+    ask ? jsx('div', { children: ask.count === null
+      ? `Eklenti, resmî adresinden yeniden kurulur: ${plugin.repo}. Hermes'in taraması tehlikeli bir şey bulursa kurulmaz; yalnızca uyarı verirse kurulur.`
+      : `Hermes'in güvenlik taraması engelleyici bir şey bulmadı, ama ${ask.count} yeri dikkatinize sunuyor.${ask.texts ? ' Çoğu, çeviri dosyalarında parola ve uzak bağlantıdan söz eden arayüz metinleridir; o dosyalar çalıştırılmaz.' : ''}${ask.files.length ? ' Diğer önemli yerler:' : ''}` }) : null,
+    ask?.files.length ? jsx('div', { style: { ...muted, fontSize: 12, maxHeight: 120, overflowY: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }, children: ask.files.join('\n') }) : null,
+    jsxs('div', { style: { display: 'flex', gap: 8 }, children: [
+      jsx(Button, { disabled: busy, onClick: () => go(Boolean(ask)), children: busy ? 'Sürüyor…' : !ask ? 'Eklentiyi güncelle' : ask.count === null ? 'Evet, güncelle' : 'Yine de güncelle' }),
+      ask ? jsx(Button, { variant: 'secondary', disabled: busy, onClick: () => setAsk(null), children: 'Vazgeç' }) : null
+    ] })
   ] })
 }
 
@@ -206,12 +287,13 @@ function Panel() {
 
   return jsxs('div', { style: { display: 'flex', flexDirection: 'column', gap: 14, fontSize: 13 }, children: [
     s ? jsxs('div', { children: [
-      jsx('div', { style: { fontWeight: 600, paddingBottom: 6 }, role: 'status', children: headline(s) }),
+      jsx('div', { style: { fontWeight: 600, paddingBottom: 6, ...(failed(s) ? { color: 'var(--dt-destructive)' } : {}) }, role: 'status', children: headline(s) }),
       jsx(Row, { label: 'Hermes sürümü', children: s.installed }),
       jsx(Row, { label: 'Türkçe paket', children: s.pack ? `${s.pack}${s.pack_fits ? '' : ' (bu sürüme ait değil)'}` : 'kurulu değil' }),
       jsx(Row, { label: 'En yeni kararlı sürüm', children: `${s.latest}${s.published ? ` · ${when(s.published)}` : ''}` })
     ] }) : jsx('div', { style: muted, children: error ? 'Durum okunamadı.' : 'Durum okunuyor…' }),
     s?.warning ? jsx('div', { style: muted, children: s.warning }) : null,
+    s && !working ? jsx(PluginUpdate, { plugin: s.plugin, busy, run }) : null,
     working ? jsx(Progress, { job: s.job }) : s ? jsx(Result, { job: s.job, locale, setLocale }) : null,
     plan ? jsx(Plan, { plan, s, busy, approve: p => act('/install', { approval_code: p.approval_code }) }) : null,
     !plan && !error && !working && s?.action === 'approve' ? jsx('div', { style: muted, role: 'status', children: 'Onay bilgileri hazırlanıyor…' }) : null,
@@ -219,7 +301,7 @@ function Panel() {
     !s && error ? jsx('div', { children: jsx(Button, { variant: 'secondary', disabled: busy, onClick: () => run(load), children: 'Yeniden dene' }) }) : null,
     s ? jsxs('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' }, children: [
       !working && s.action === 'prepare' ? jsx(Button, { disabled: busy, onClick: () => act('/prepare'),
-        children: s.mode === 'update' ? 'Güncellemeyi hazırla' : 'Türkçe paketi hazırla' }) : null,
+        children: s.job.phase === 'prepare' ? 'Hazırlığı yeniden dene' : s.mode === 'update' ? 'Güncellemeyi hazırla' : s.optional ? 'Gömülü metinleri de Türkçe yap' : 'Türkçe paketi hazırla' }) : null,
       !working ? jsx(Button, { variant: 'secondary', disabled: busy, onClick: () => run(async () => take(await api('/check', 'POST'))), children: 'Yeniden denetle' }) : null,
       s.job.status === 'preparing' ? jsx(Button, { variant: 'secondary', onClick: () => act('/cancel'), children: 'Durdur' }) : null,
       !working && s.backup_from && !sure ? jsx(Button, { variant: 'secondary', disabled: busy, onClick: () => run(async () => setSure(await api('/rollback-plan'))), children: `${s.backup_from} sürümüne dön` }) : null
@@ -233,10 +315,11 @@ function Panel() {
         jsx(Button, { variant: 'secondary', onClick: () => setSure(null), children: 'Vazgeç' })
       ] })
     ] }) : null,
-    s?.action === 'prepare' && !working ? jsx('div', { style: { ...muted, fontSize: 12 }, children:
-      'Hazırlık sırasında Hermes açık kalır. Yalnızca yeni ve değişen metinler, kullandığınız yapay zekâ modeliyle ve onun kotasıyla çevrilir. Onayınız olmadan hiçbir şey kurulmaz.' }) : null,
+    s?.action === 'prepare' && !working ? jsx('div', { style: { ...muted, fontSize: 12 }, children: s.optional
+      ? 'İsteğe bağlı. Hermes Desktop bu bilgisayarda yeniden derlenir ve sınanır; yarım saat kadar sürer ve birkaç GB boş alan ister. Bu sırada Hermes açık kalır. Onayınız olmadan hiçbir şey kurulmaz.'
+      : 'Hazırlık sırasında Hermes açık kalır. Yalnızca yeni ve değişen metinler, kullandığınız yapay zekâ modeliyle ve onun kotasıyla çevrilir. Onayınız olmadan hiçbir şey kurulmaz.' }) : null,
     jsxs('div', { style: { ...muted, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, fontSize: 12, borderTop: '1px solid var(--ui-stroke-secondary)', paddingTop: 10 }, children: [
-      jsx('span', { children: 'Geliştirici: İlkay Engin · Firstmoon Projects' }),
+      jsx('span', { children: `Sürüm ${s?.plugin?.version ?? '…'} · Geliştirici: İlkay Engin · Firstmoon Projects` }),
       jsx(Button, { variant: 'secondary', size: 'sm', disabled: !s?.support_url, title: !s ? 'Durum okunuyor…' : s.support_url ? 'Gönüllü destek; hiçbir özelliği etkilemez' : 'Destek adresi tanımlanmadı',
         onClick: () => openExternal(s.support_url), children: '☕ Bana bir kahve ısmarla' })
     ] })
@@ -258,10 +341,12 @@ async function shareTexts() {
 
 /** What the button shows without asking again: a dot while something waits for the user. */
 function remember(s) {
-  const waiting = ['prepare', 'approve'].includes(s.action)
-  store.set('waiting', waiting)
+  // What is only offered gets no dot before the user has asked for it.
+  const waiting = (s.optional ? s.action === 'approve' || s.job.phase === 'prepare' : ['prepare', 'approve'].includes(s.action)) || Boolean(s.plugin?.latest)
+  const dot = waiting && failed(s) ? 'failed' : waiting
+  store.set('waiting', dot)
   store.set('checked', Date.now())
-  setDot(waiting)
+  setDot(dot)
 }
 
 // Drawn, because Windows shows the flag emoji as the letters "TR".
@@ -277,7 +362,7 @@ function Flag() {
 
 function TurkishButton() {
   const { locale } = useI18n()
-  const [open, show] = useState(false)
+  const [open, show] = useState(() => store.get('reopen', 0) === performance.timeOrigin)
   const [dot, mark] = useState(() => store.get('waiting', false))
   setOpen = show
   setDot = mark
@@ -287,11 +372,11 @@ function TurkishButton() {
       type: 'button',
       className: 'inline-flex h-full items-center gap-1 rounded-none px-1.5 text-[0.6875rem] text-(--ui-text-tertiary) transition-colors hover:bg-(--chrome-action-hover) hover:text-foreground disabled:cursor-default disabled:opacity-45',
       'aria-haspopup': 'dialog', 'data-kayl-turkish': 'button',
-      title: dot ? 'Türkçe güncelleme bekliyor' : 'Hermes Türkçe paketi ve güncellemeler',
+      title: dot === 'failed' ? 'Türkçe paket hazırlanamadı; ayrıntılar pencerede' : dot ? 'Türkçe güncelleme bekliyor' : 'Hermes Türkçe paketi ve güncellemeler',
       onClick: () => show(true),
-      children: [jsx(Flag, {}), label, dot ? jsx(StatusDot, { tone: 'warn' }) : null]
+      children: [jsx(Flag, {}), label, dot ? jsx(StatusDot, { tone: dot === 'failed' ? 'bad' : 'warn' }) : null]
     }),
-    jsx(Dialog, { open, onOpenChange: value => { show(value); if (!value) void api('/seen', 'POST').catch(() => {}) }, children:
+    jsx(Dialog, { open, onOpenChange: value => { show(value); store.set('reopen', 0); if (!value) void api('/seen', 'POST').catch(() => {}) }, children:
       open ? jsxs(DialogContent, { 'data-kayl-turkish': 'window', children: [
         jsxs(DialogHeader, { children: [
           jsxs(DialogTitle, { children: [jsx(Flag, {}), ' Türkçeleştirme ve güncelleme'] }),

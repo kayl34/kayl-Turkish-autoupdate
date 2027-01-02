@@ -9,9 +9,16 @@ from pathlib import Path
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+# After an update of this plugin Hermes loads this file again in the same process, where the modules of the version before
+# are still in memory. They would not fit this file.
+if f"version: {getattr(sys.modules.get('ktalib'), 'VERSION', '')}" not in (ROOT / "plugin.yaml").read_text(encoding="utf-8").splitlines():
+    for name in [m for m in sys.modules if m == "ktalib" or m.startswith("ktalib.")]:
+        del sys.modules[name]
 from ktalib import approval, auto, builder, launch, ledger, updater  # noqa: E402
-from ktalib.common import Context, KtaError, lock, read_pack  # noqa: E402
+from ktalib.common import Context, KtaError, lock, own_version, read_pack, version_key  # noqa: E402
+from ktalib.releases import newest_plugin  # noqa: E402
 
 PLUGIN = "kayl-turkish-autoupdate"
 RELAYED = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "cf-connecting-ip", "true-client-ip", "via")
@@ -77,6 +84,13 @@ def job_state(ctx):
         j["status"] = "interrupted"  # Hermes was closed, or the power failed
     if j.get("status") == "approval" and not builder.packages(ctx).get(j.get("tag")):
         j["status"] = "idle"
+    if "compare" in j.get("steps", []) and j.get("status") in ("failed", "cancelled", "interrupted"):
+        # An old failure must not stand beside a package that is ready now, nor after an update of this plugin that may cure it.
+        target = auto.decide(ctx, online=False)
+        if target["target"] != j.get("tag") or target["action"] != "prepare" or j.get("made_by") != own_version():
+            j["status"] = "idle"
+        else:
+            j["phase"] = "prepare"
     j["step_names"] = auto.STEPS
     return j
 
@@ -116,8 +130,20 @@ def status(online):
             raise
         d = {**auto.decide(ctx, online=False), "warning": str(e)}
     backup = last_backup(ctx)
-    return {**d, "job": job_state(ctx), "support_url": support_url(ctx), "backup_refused": bool(not backup and newest_backup(ctx)),
+    return {**d, "plugin": plugin_state(ctx, online), "job": job_state(ctx), "support_url": support_url(ctx), "backup_refused": bool(not backup and newest_backup(ctx)),
             "backup_from": builder.load_json(Path(backup) / "backup.json")["from"] if backup else None}
+
+
+def plugin_state(ctx, online):
+    """This plugin's own version, and a newer published one. Hermes itself installs it (the window asks Hermes)."""
+    if online:
+        try:
+            ctx.save_state(plugin_latest=newest_plugin(ctx))
+        except (KtaError, OSError):
+            pass  # not reachable: what was known stays
+    latest = ctx.state.get("plugin_latest") or ""
+    newer = bool(latest) and version_key(latest) > version_key("v" + own_version())
+    return {"version": own_version(), "latest": latest if newer else None, "repo": auto.PROJECT, "git": (ROOT / ".git").exists()}
 
 
 def busy(ctx):

@@ -1,7 +1,7 @@
 ---
 name: kayl-turkish-autoupdate
 description: "Turkish localization for Hermes Desktop: install, update, roll back."
-version: 1.2.1
+version: 1.2.2
 author: İlkay Engin · Firstmoon Projects
 license: MIT
 platforms: [windows, linux, macos]
@@ -56,7 +56,8 @@ python K/scripts/kta.py export TAG NEW_DIR
 1. `check`. `action: none` means there is nothing to do: stop, without preparing anything.
 2. `prepare`. It works in its own folder and never touches the installed Hermes.
    - `no-desktop-change`: the release only changes CLI/Gateway. Tell the user the current pack still fits. Stop.
-   - `patch-conflict` (test files are left out by themselves; this is a real one): tell the user which patch and file. Do not edit patches unless asked. Stop.
+   - `patch-conflict` (patches adapt to changed code by themselves; this one cannot be adapted safely): tell the user which patch and file. Do not edit patches unless asked. Stop.
+   - `left_out` in the report: files whose fixed texts stay English in this release; tell the user.
    - `needs-translation`: go to step 3. `ready`: go to step 4.
 3. `todo TAG`, translate, write `{"key": "Türkçe metin"}` as UTF-8 JSON, `import TAG FILE`. Fix only what is listed in
    `rejected`/`missing`; accepted texts are remembered. Repeat until `missing` is empty, then `prepare TAG` again.

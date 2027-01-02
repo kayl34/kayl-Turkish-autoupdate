@@ -9,9 +9,10 @@ import threading
 import time
 
 from . import builder, catalog, updater
-from .common import KtaError, Stopped, load_json, lock, read_pack, stop, version_key, write_json
+from .common import KtaError, Stopped, load_json, lock, own_version, read_pack, stop, version_key, write_json
 from .releases import fetch_releases, latest_stable
 
+PROJECT = "https://github.com/kayl34/kayl-Turkish-autoupdate"
 BATCH, ROUNDS = 40, 4
 ACTIVE = ("preparing", "installing", "rolling-back")
 INSTRUCTIONS = """You translate the user interface of Hermes Desktop (an AI agent app) from English to Turkish.
@@ -59,6 +60,9 @@ def decide(ctx, online=True):
     elif not fits:
         patched = source_install(ctx) and os.name == "nt" and bool(updater.known_patches(ctx, current))
         d.update(target=current, mode="desktop" if patched else "pack")
+    elif can_update and not newer and updater.sources_english(ctx, current):
+        # The texts built into Hermes' own program: offered, never urgent (Hermes is already Turkish apart from them).
+        d.update(target=current, mode="desktop", optional=True)
     else:
         d.update(target=current, mode="pack", action="external" if newer else "none")
         return d
@@ -186,7 +190,7 @@ class Job:
                 time.sleep(0.05)
 
     def start(self, status, steps, **more):
-        write_json(self.path, {"status": status, "steps": steps, "step": steps[0], "fraction": 0, "detail": "", "error": None,
+        write_json(self.path, {"status": status, "steps": steps, "step": steps[0], "fraction": 0, "detail": "", "error": None, "made_by": own_version(),
                                "seen": False, "started": time.time(), "at": time.time(), "pid": os.getpid(), **more})
 
     def step(self, name, detail=""):
@@ -216,9 +220,10 @@ def prepare(ctx, tag, mode, ask, job):
                     job.step("package")
                     r = builder.prepare(ctx, tag, log=lambda t: job.write(detail=t))
                 if r["status"] == "patch-conflict":
-                    names = [k for k, v in r["patches"].items() if v.startswith("conflict")]
-                    raise KtaError(f"{tag} sürümünde {', '.join(names)} uyarlaması yeni kaynağa uymuyor. Bunun için becerinin yeni "
-                                   "bir sürümü gerekiyor. Kurulu Hermes'e dokunulmadı.")
+                    names = [f"{k} ({v.partition(': ')[2]})" for k, v in r["patches"].items() if v.startswith("conflict")]
+                    raise KtaError(f"{tag}, Türkçe arayüzün dayandığı kaynak kodu uyarlanamayacak kadar değiştirmiş; değişiklik zorla "
+                                   f"uygulanmadı: {'; '.join(names)}. Bunun için eklentinin yeni bir sürümü gerekiyor "
+                                   f"({PROJECT}). Çeviri başlamadı, yapay zekâ kotanız kullanılmadı. Kurulu Hermes'e dokunulmadı.")
                 if r["status"] == "no-desktop-change":
                     raise KtaError(f"{tag} Desktop'ı değiştirmiyor; yeni Türkçe paket gerekmiyor.")
                 if r["status"] != "ready":

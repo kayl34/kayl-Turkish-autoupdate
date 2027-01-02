@@ -10,6 +10,8 @@ gönderilmez. Sohbetler, hafıza, parolalar, API anahtarları, oturum bilgileri 
 | Ne zaman? | Nereye? | Ne gider? | Kod |
 |---|---|---|---|
 | Hermes açıkken kendiliğinden 12 saatte bir (ulaşılamazsa dakikada bir yeniden denenir); pencereyi açınca; "Yeniden denetle"; hazırlık ve kurulum | `api.github.com` | Hermes'in herkese açık sürüm listesi ve commit'i için istek, program adı `kayl-turkish-autoupdate`. Kimlik, sürümünüz veya cihaz bilgisi yok | `scripts/ktalib/releases.py` |
+| Aynı zamanlarda (kurulum hariç) | `api.github.com` | Bu eklentinin herkese açık sürüm listesi için istek, aynı program adıyla. `plugin_releases` ayarı boş bırakılırsa yapılmaz | `releases.newest_plugin` |
+| Yalnızca "Eklentiyi güncelle"ye **basınca** | `github.com` (bu eklentinin deposu) | Git'in indirme isteği; bunu Hermes'in kendi eklenti yöneticisi yapar | `desktop/plugin.js` |
 | Hazırlık ve kurulum | `github.com` (Hermes'in resmî deposu) | Git'in istediği sürüm, dosya ve commit numaraları | `releases.py`, `updater.fetch_pinned` |
 | Hazırlıkta, yalnızca yeni veya değişen metin varsa | **Kendi yapılandırdığınız** yapay zekâ modeli, Hermes üzerinden | Aşağıdaki arayüz metinleri | `auto.translate`, `plugin_api.ask` |
 | Yalıtılmış derleme ve kurulum | Hermes'in kendi derlemesinin kaynakları: npm kayıt sunucusu, Electron, Node.js, Python paketleri ve GitHub indirmeleri | İndirme istekleri | `builder.full_test`, `updater.finish_core` |
@@ -43,6 +45,8 @@ the developer. Chats, memory, passwords, API keys, sign-ins and private files ar
 | When | Where | What is sent | Code |
 |---|---|---|---|
 | By itself every 12 hours while Hermes is open (retried every minute while unreachable); when you open the window; "Yeniden denetle" (check again); preparation and installation | `api.github.com` | a request for Hermes' public release list and commit, with the program name `kayl-turkish-autoupdate`. No identity, version or device information | `scripts/ktalib/releases.py` |
+| At the same times (except installation) | `api.github.com` | a request for this plugin's public release list, with the same program name. Not made when the setting `plugin_releases` is empty | `releases.newest_plugin` |
+| Only when you **press** "Eklentiyi güncelle" (update the plugin) | `github.com` (this plugin's repository) | Git's download request, made by Hermes' own plugin manager | `desktop/plugin.js` |
 | Preparation and installation | `github.com` (the official Hermes repository) | the release, file and commit numbers Git asks for | `releases.py`, `updater.fetch_pinned` |
 | Preparation, only if texts are new or changed | the AI model **you configured**, through Hermes | the interface texts below | `auto.translate`, `plugin_api.ask` |
 | Isolated build and installation | the sources of Hermes' own build: npm registry, Electron, Node.js, Python packages and GitHub downloads | download requests | `builder.full_test`, `updater.finish_core` |

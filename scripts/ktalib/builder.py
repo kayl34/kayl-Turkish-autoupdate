@@ -15,10 +15,10 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import catalog
+from . import adapt, catalog
 from .common import (SKILL, KtaError, git, load_json, private_dir, read_pack, remove_tree, run, sha256, version_key, write_json,
                      write_text)
-from .releases import NOT_SHIPPED, classify, commit_of, ensure_repo
+from .releases import classify, commit_of, ensure_repo
 
 CREDIT_KEY = "redesign.settingsPages.intro.about"  # Settings > About carries the pack version and the credit
 BUNDLED = SKILL / "data" / "packages"
@@ -87,32 +87,75 @@ def patch_files(patch):
     return re.findall(r"^diff --git a/.+? b/(.+)$", Path(patch).read_text(encoding="utf-8"), re.M)
 
 
-def apply_patches(tree, patches):
-    """Apply in order. Returns {name: clean|merged|merged-without-tests|upstream|conflict: ...}; a conflict leaves that
-    patch out. Test files are not part of the app: when only they no longer fit, the release's own version of them stays."""
-    result = {}
+TEXTS = "0002-localizable-strings.patch"  # makes fixed English texts translatable, one file independent of the other
+MACHINE = "0008-machine-label.patch"  # shows "This device" translated, one view independent of the other
+# except what those views build on (the catalog of the texts, the two helpers): without it none of them works
+CATALOG = re.compile(r"/i18n/|^locales/|/lib/shown-machine-label\.ts$|/hermes-bots/labels\.ts$")
+
+
+def optional_files(patch):
+    """Files of which the release's own version may stay: then only the texts in them are not translatable."""
+    return [f for f in patch_files(patch) if not CATALOG.search(f)] if patch.name in (TEXTS, MACHINE) else []
+
+
+def apply_patches(tree, patches, folder=None, check=None):
+    """Apply in order. Returns {"patches": {name: clean|merged|adapted|upstream|conflict: ...}, "files": {name: [paths now]},
+    "left_out": [optional files that do not fit], "superseded": {file: [texts]}}.
+
+    Each patch: as it is, else Git's three-way merge, else piece by piece (adapt.py). A change that fits nowhere is never forced:
+    an optional file keeps the release's version and is reported, anything else is a conflict and stops the preparation."""
+    folder = Path(folder or Path(tree).parent / "adapt")
+    r = {"patches": {}, "files": {}, "left_out": [], "superseded": {}}
     for p in patches:
+        r["files"][p.name] = patch_files(p)
         if git(tree, "apply", "--check", "--index", p, check=False)[0] == 0:
             git(tree, "apply", "--index", p)
-            result[p.name] = "clean"
+            r["patches"][p.name] = "clean"
         elif git(tree, "apply", "--check", "--reverse", "--index", p, check=False)[0] == 0:
-            result[p.name] = "upstream"  # Hermes has this change now
+            r["patches"][p.name] = "upstream"  # Hermes has this change now
+        elif not merge(tree, p):
+            r["patches"][p.name] = "merged"
         else:
-            reason = merge(tree, p)
-            tests = [f for f in patch_files(p) if NOT_SHIPPED.search(f)]
-            if not reason:
-                result[p.name] = "merged"
-            elif tests and len(tests) < len(patch_files(p)) and not merge(tree, p, *(f"--exclude={f}" for f in tests)):
-                result[p.name] = "merged-without-tests"
-            else:
-                result[p.name] = "conflict: " + ", ".join(reason)
-    return result
+            a = adapt.adapt(tree, p, folder, optional_files(p))
+            if a["conflicts"]:
+                r["patches"][p.name] = "conflict: " + ", ".join(a["conflicts"])
+                continue
+            for path, text in a["write"].items():
+                write_text(Path(tree) / path, text)
+            if a["write"]:
+                git(tree, "add", "--", *a["write"])
+            r["patches"][p.name] = "adapted"
+            r["files"][p.name] = sorted(a["write"])
+            r["left_out"] += a["left_out"]
+            r["superseded"].update(a["superseded"])
+    problems = adapt.code_problems(Path(tree), sorted({f for fs in r["files"].values() for f in fs}), folder, check) if check else {}
+    for p in patches:
+        wrong = [f for f in r["files"][p.name] if f in problems]
+        needed = [f for f in wrong if f not in optional_files(p)]
+        if needed:
+            r["patches"][p.name] = "conflict: " + ", ".join(f"{f} ({problems[f][0]})" for f in needed)
+        elif wrong:
+            git(tree, "checkout", "-q", "HEAD", "--", *wrong)
+            r["left_out"] += wrong
+        lost = set(r["left_out"]) & set(optional_files(p))
+        if len(lost) > len(optional_files(p)) // 3:  # no longer a detail: someone has to look at it
+            r["patches"][p.name] = "conflict: " + ", ".join(sorted(lost))
+    r["left_out"].sort()
+    return r
 
 
-def merge(tree, patch, *options):
+def code_check(ctx, tag):
+    """Runs scripts/check-code.mjs with the TypeScript of an installed Desktop."""
+    def check(listed, result):
+        run([ctx.tool("node"), SKILL / "scripts" / "check-code.mjs", listed, result],
+            env={**ctx.tool_env(), "KTA_DEPS": str(deps_checkout(ctx, tag))}, timeout=300)
+    return check
+
+
+def merge(tree, patch):
     """Three-way merge of one patch. Returns the conflicts (empty: applied); with conflicts the tree is unchanged."""
     before = git(tree, "write-tree")[1].strip()
-    code, out = git(tree, "apply", "--3way", *options, patch, check=False)
+    code, out = git(tree, "apply", "--3way", patch, check=False)
     unmerged = sorted({ln.split("\t")[1] for ln in git(tree, "ls-files", "-u")[1].splitlines()})
     if code == 0 and not unmerged:
         return []
@@ -182,7 +225,8 @@ def prepare(ctx, tag, log=print):
     # A three-way merge needs the old content of the patched files; this diff downloads exactly those in one go.
     touched = sorted({f for p in patches for f in patch_files(p)})
     git(repo, "diff", "--stat", f"refs/tags/{base_tag}", f"refs/tags/{tag}", "--", *touched)
-    report["patches"] = apply_patches(src, patches)
+    applied = apply_patches(src, patches, work / "adapt", code_check(ctx, tag))
+    report.update({k: applied[k] for k in ("patches", "left_out", "superseded")})
     if any(v.startswith("conflict") for v in report["patches"].values()):
         report["status"] = "patch-conflict"
         return finish(ctx, report)
@@ -227,7 +271,7 @@ def prepare(ctx, tag, log=print):
         report["status"] = "needs-translation"
         return finish(ctx, report)
 
-    build(ctx, tag, base, src, report, new_en, keys, diff, done, extra)
+    build(ctx, tag, base, src, report, new_en, keys, diff, done, extra, applied["files"])
     report["status"] = "ready"
     return finish(ctx, report)
 
@@ -240,7 +284,7 @@ def finish(ctx, report):
     return report
 
 
-def build(ctx, tag, base, src, report, new_en, keys, diff, done, extra):
+def build(ctx, tag, base, src, report, new_en, keys, diff, done, extra, files):
     """Run the original build_pack.py on the prepared inputs, then package and validate the result."""
     work = ctx.work(tag)
     inp = work / "build"
@@ -277,11 +321,13 @@ def build(ctx, tag, base, src, report, new_en, keys, diff, done, extra):
     write_json(out / "source/blocked.json", sorted(diff["blocked"]))
     for p in sorted((base / "patches").glob("*.patch")):
         if report["patches"][p.name] != "upstream":
-            text = git(src, "diff", "--cached", "--binary", "--full-index", f"refs/tags/{tag}", "--", *patch_files(p))[1]
-            write_text(out / "patches" / p.name, text)
+            text = git(src, "diff", "--cached", "--binary", "--full-index", f"refs/tags/{tag}", "--", *files[p.name])[1]
+            if text.strip():
+                write_text(out / "patches" / p.name, text)
     for name in ("LICENSE", "HERMES-AGENT-LICENSE.txt"):
         shutil.copyfile(SKILL / name, out / name)
-    write_manifest(out, tag, report["commit"], len(pack), base=report["base"], counts=report["counts"], own=report["own"])
+    write_manifest(out, tag, report["commit"], len(pack), base=report["base"], counts=report["counts"], own=report["own"],
+                   left_out=report["left_out"])
     verify(ctx, out, src)
     target = ctx.state_dir / "packages" / tag
     remove_tree(target)
@@ -500,7 +546,7 @@ def summary(ctx, tag):
                   f"- Korunan elle düzeltmeniz: {c['local_edits_kept']}"]
     for name, state in (r.get("patches") or {}).items():
         lines.append(f"- Yama {name}: " + {"clean": "uyumlu", "merged": "yeni sürüme uyarlandı",
-                                           "merged-without-tests": "yeni sürüme uyarlandı",
+                                           "adapted": "yeni sürüme parça parça uyarlandı",
                                            "upstream": "Hermes'e eklenmiş, artık gerekmiyor"}.get(state, state))
     t = ctx.work(tag) / "full-test.json"
     if t.exists() and pkg:
